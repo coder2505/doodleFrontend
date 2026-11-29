@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.edit
 import androidx.core.graphics.toColorInt
+import com.example.doodlefrontend.model.DoodleFont
 
 object SharedPrefManager {
 
@@ -14,6 +15,7 @@ object SharedPrefManager {
     private const val KEY_FONT = "font"
 
     const val DEFAULT_COLOR: String = "#ffffff"
+    val DEFAULT_FONT: String = DoodleFont.DEFAULT.name
 
     private var sharedPreferences: SharedPreferences? = null
 
@@ -43,6 +45,8 @@ object SharedPrefManager {
             ?: runCatching { Color(rawColor.toColorInt()) }.getOrDefault(fallback)
 
     fun setFont(font: String) = prefs().edit { putString(KEY_FONT, font) }
-    fun getFont(defaultValue: String = ""): String =
+    fun getFont(defaultValue: String = DEFAULT_FONT): String =
         prefs().getString(KEY_FONT, defaultValue) ?: defaultValue
+
+    fun getDoodleFont(): DoodleFont = DoodleFont.fromKey(getFont())
 }

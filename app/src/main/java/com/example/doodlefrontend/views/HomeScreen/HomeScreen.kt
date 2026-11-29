@@ -55,6 +55,7 @@ fun HomeScreen(
     var text = updateTextViewModel.doodleText.collectAsState("")
     var roomName = getRoomDetails.roomName.collectAsState()
     val color = SharedPrefManager.parseColor(SharedPrefManager.getColor())
+    val doodleFont = SharedPrefManager.getDoodleFont()
 
     Log.d("hi", "HomeScreen: ${color}")
 
@@ -117,7 +118,7 @@ fun HomeScreen(
 
                         Text(
                             text.value,
-                            fontFamily = cursiveFont,
+                            fontFamily = doodleFont.fontFamily,
                             color = Color.Black,
                             fontSize = 40.sp
                         )
@@ -138,7 +139,7 @@ fun HomeScreen(
 
                     Text(
                         text.value,
-                        fontFamily = cursiveFont,
+                        fontFamily = doodleFont.fontFamily,
                         color = Color.Black,
                         fontSize = 40.sp
                     )

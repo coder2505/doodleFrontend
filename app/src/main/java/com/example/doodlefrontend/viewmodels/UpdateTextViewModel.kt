@@ -1,25 +1,29 @@
 package com.example.doodlefrontend.viewmodels
 
+import android.content.Context
 import android.util.Log
-import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.doodlefrontend.repository.GetWidgetTextRepo
 import com.example.doodlefrontend.repository.UpdateNameRepo
+import com.example.doodlefrontend.services.WidgetUpdater
 import com.example.doodlefrontend.utils.SharedPrefManager
 import com.example.doodlefrontend.views.HomeScreen.HomeScreen
+import com.example.doodlefrontend.views.widget.Widget
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
-import kotlin.math.log
 
 @HiltViewModel
 class UpdateTextViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val widget: Widget,
     val updateNameRepo: UpdateNameRepo,
     val getWidgetTextRepo: GetWidgetTextRepo
 ) : ViewModel() {
@@ -56,7 +60,9 @@ class UpdateTextViewModel @Inject constructor(
 
                 SharedPrefManager.setFont(font)
                 SharedPrefManager.setColor(color)
-
+                withContext(Dispatchers.IO) {
+                    WidgetUpdater.update(context, widget, payload, color, font)
+                }
 
                 sharedFlowUpdateName.emit(HomeScreen.Success)
 

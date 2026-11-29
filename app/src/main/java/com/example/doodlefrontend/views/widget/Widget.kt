@@ -9,6 +9,7 @@ import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.provideContent
 import androidx.glance.currentState
+import com.example.doodlefrontend.model.DoodleFont
 import javax.inject.Inject
 
 class Widget @Inject constructor() : GlanceAppWidget() {
@@ -32,15 +33,18 @@ class Widget @Inject constructor() : GlanceAppWidget() {
                 "com.example.doodlefrontend.MainActivity"
             )
 
-            val sharedpref: String = context.getSharedPreferences(
+            val globalPrefs = context.getSharedPreferences(
                 "global_doodle_prefs",
                 Context.MODE_PRIVATE
-            ).getString("text", "null").toString()
+            )
+            val sharedpref: String = globalPrefs.getString("text", "null").toString()
+            val sharedFont: String = globalPrefs.getString("font", DoodleFont.DEFAULT.name)
+                ?: DoodleFont.DEFAULT.name
 
             val prefs = currentState<Preferences>()
             val payload = prefs[KEY_PAYLOAD] ?: sharedpref
             val color = prefs[KEY_COLOR] ?: "#800522"
-            val font = prefs[KEY_FONT] ?: "default"
+            val font = DoodleFont.fromKeyOrNull(prefs[KEY_FONT])?.name ?: sharedFont
 
             Log.d("shutup", "provideGlance: $color")
 

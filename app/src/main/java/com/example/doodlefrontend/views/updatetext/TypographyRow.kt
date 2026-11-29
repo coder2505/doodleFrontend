@@ -15,21 +15,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.doodlefrontend.model.DoodleFont
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
-fun TypographyRow(fontSelected: MutableStateFlow<FontFamily>) {
+fun TypographyRow(fontSelected: MutableStateFlow<DoodleFont>) {
+    val selectedFont by fontSelected.collectAsState()
+
     Row(
         modifier = Modifier.fillMaxSize().horizontalScroll(rememberScrollState())
     ) {
-        listOfFonts.forEach { font ->
+        DoodleFont.entries.forEach { font ->
 
             Column(
                 modifier = Modifier.padding(8.dp),
@@ -45,13 +48,12 @@ fun TypographyRow(fontSelected: MutableStateFlow<FontFamily>) {
                         )
                         .clip(CircleShape)
                         .background(
-                            if (fontSelected.collectAsState().value == font.fontFamily)
+                            if (selectedFont == font)
                                 Color.Black else Color.White
                         )
                         .clickable(
                             onClick = {
-                                fontSelected.value =
-                                    font.fontFamily
+                                fontSelected.value = font
                             }
                         ),
                     contentAlignment = Alignment.Center
@@ -60,7 +62,7 @@ fun TypographyRow(fontSelected: MutableStateFlow<FontFamily>) {
                         text = "Aa",
                         fontFamily = font.fontFamily,
                         color =
-                            if (fontSelected.collectAsState().value == font.fontFamily)
+                            if (selectedFont == font)
                                 Color.White else Color.Black,
                         fontSize = 24.sp
                     )

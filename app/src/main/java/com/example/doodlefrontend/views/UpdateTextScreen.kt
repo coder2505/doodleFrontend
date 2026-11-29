@@ -24,17 +24,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
-import androidx.navigation.Navigator
 import androidx.navigation.compose.rememberNavController
+import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.notcursiveFont
+import com.example.doodlefrontend.utils.SharedPrefManager
 import com.example.doodlefrontend.viewmodels.UpdateTextViewModel
 import com.example.doodlefrontend.views.HomeScreen.HomeScreen
 import com.example.doodlefrontend.views.updatetext.BackgroundColorRow
@@ -42,7 +42,6 @@ import com.example.doodlefrontend.views.updatetext.Header
 import com.example.doodlefrontend.views.updatetext.PreviewWidget
 import com.example.doodlefrontend.views.updatetext.TypographyRow
 import com.example.doodlefrontend.views.updatetext.listOfColor
-import com.example.doodlefrontend.views.updatetext.listOfFonts
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @Preview
@@ -54,7 +53,7 @@ fun UpdateScreenTextScreen(
     val scrollState = rememberScrollState()
     val width = LocalConfiguration.current.screenWidthDp
     val fontSelected =
-        remember { MutableStateFlow<FontFamily>(listOfFonts[0].fontFamily) }
+        remember { MutableStateFlow<DoodleFont>(SharedPrefManager.getDoodleFont()) }
     val colorSelected =
         remember { MutableStateFlow(listOfColor[0].colorOption) }
     val textFieldState = rememberTextFieldState()

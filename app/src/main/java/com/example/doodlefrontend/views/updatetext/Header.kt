@@ -13,8 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
+import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
 import com.example.doodlefrontend.viewmodels.UpdateTextViewModel
 
@@ -23,7 +23,7 @@ fun Header(
     updateTextViewModel: UpdateTextViewModel,
     textFieldState: TextFieldState,
     color: Color,
-    font: FontFamily
+    font: DoodleFont
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -37,11 +37,11 @@ fun Header(
         )
         Button(
             onClick = {
-                Log.d("onclick", "Header: ${font}")
+                Log.d("onclick", "Header: ${font.name}")
                 updateTextViewModel.update(
                     payload = textFieldState.text.toString(),
                     color = color.toArgb().toString(),
-                    font = font.toString()
+                    font = font.name
                 )
             },
             colors = ButtonDefaults.buttonColors(containerColor = Color.Black)

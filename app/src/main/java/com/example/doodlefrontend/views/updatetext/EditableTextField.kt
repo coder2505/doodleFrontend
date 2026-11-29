@@ -18,16 +18,16 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import com.example.doodlefrontend.model.DoodleFont
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
 fun EditableTextField(
     textFieldState: TextFieldState,
-    font: MutableStateFlow<FontFamily>,
+    font: MutableStateFlow<DoodleFont>,
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
@@ -41,7 +41,7 @@ fun EditableTextField(
         BasicTextField(
             state = textFieldState,
             textStyle = TextStyle(
-                fontFamily = selectedFont,
+                fontFamily = selectedFont.fontFamily,
                 color = Color.Black,
                 fontSize = 30.sp,
                 textAlign = TextAlign.Center
@@ -64,7 +64,7 @@ fun EditableTextField(
                         Text(
                             text = "tap here to put a text",
                             style = TextStyle(
-                                fontFamily = selectedFont,
+                                fontFamily = selectedFont.fontFamily,
                                 color = Color.Gray,
                                 fontSize = 30.sp,
                                 textAlign = TextAlign.Center

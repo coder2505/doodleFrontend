@@ -4,6 +4,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import com.example.doodlefrontend.model.DoodleFont;
 import com.example.doodlefrontend.services.WidgetUpdater;
 import com.example.doodlefrontend.utils.SharedPrefManager;
 import com.example.doodlefrontend.views.widget.Widget;
@@ -26,11 +27,16 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
     public void onMessageReceived(@NonNull RemoteMessage message) {
         super.onMessageReceived(message);
 
-        Log.d("hi", "onMessageReceived: "+message);
         String text = message.getData().get("text");
         String color = message.getData().get("color");
         String font = message.getData().get("font");
 
+        Log.d("hi", "onMessageReceived: " + message + " font=" + font);
+
+        DoodleFont parsedFont = DoodleFont.fromKeyOrNull(font);
+        String resolvedFont = (parsedFont != null)
+                ? parsedFont.name()
+                : SharedPrefManager.INSTANCE.getDoodleFont().name();
 
         if(color==null) color = "#77314d";
         else{
@@ -48,7 +54,10 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
             Widget widget = entryPoint.widget();
 
             SharedPrefManager.INSTANCE.setText(text);
-            WidgetUpdater.update(getApplicationContext(), widget, text, color,"dummy");
+            if (parsedFont != null) {
+                SharedPrefManager.INSTANCE.setFont(resolvedFont);
+            }
+            WidgetUpdater.update(getApplicationContext(), widget, text, color, resolvedFont);
         }
 
     }

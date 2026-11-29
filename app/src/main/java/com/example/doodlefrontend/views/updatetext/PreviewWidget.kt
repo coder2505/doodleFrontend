@@ -11,14 +11,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.example.doodlefrontend.model.DoodleFont
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
 fun PreviewWidget(
     width: Int,
-    font: MutableStateFlow<FontFamily>,
+    font: MutableStateFlow<DoodleFont>,
     color: MutableStateFlow<Color>,
     textFieldState: TextFieldState,
 ) {

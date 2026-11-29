@@ -1,49 +1,10 @@
 package com.example.doodlefrontend.views.updatetext
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import com.example.doodlefrontend.R
-
-data class FontOption(
-    val displayName: String,
-    val fontFamily: FontFamily
-)
 
 data class ColorOption(
     val displayName: String,
     val colorOption: Color
-)
-
-val listOfFonts = listOf(
-    FontOption(
-        fontFamily = FontFamily(Font(R.font.notcursivehand)),
-        displayName = "hand written"
-    ),
-    FontOption(
-        fontFamily = FontFamily(Font(R.font.cursivehand)),
-        displayName = "cursive"
-    ),
-    FontOption(
-        fontFamily = FontFamily(Font(R.font.bebas)),
-        displayName = "bebas neue"
-    ),
-    FontOption(
-        fontFamily = FontFamily(Font(R.font.instrumentserif)),
-        displayName = "instrument serif"
-    ),
-    FontOption(
-        fontFamily = FontFamily(Font(R.font.inter)),
-        displayName = "Inter"
-    ),
-    FontOption(
-        fontFamily = FontFamily(Font(R.font.playfair)),
-        displayName = "playfair display"
-    ),
-    FontOption(
-        fontFamily = FontFamily(Font(R.font.spacemono)),
-        displayName = "typewriter"
-    )
 )
 
 val listOfColor = listOf(
