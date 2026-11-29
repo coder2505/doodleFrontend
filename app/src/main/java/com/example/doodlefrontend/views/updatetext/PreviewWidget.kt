@@ -20,6 +20,7 @@ fun PreviewWidget(
     width: Int,
     font: MutableStateFlow<DoodleFont>,
     color: MutableStateFlow<Color>,
+    size: MutableStateFlow<SizeOption>,
     textFieldState: TextFieldState,
 ) {
     Box(
@@ -37,7 +38,7 @@ fun PreviewWidget(
         contentAlignment = Alignment.Center
     ) {
 
-        EditableTextField(textFieldState, font)
+        EditableTextField(textFieldState, font, size)
 
     }
 }

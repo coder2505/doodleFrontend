@@ -25,10 +25,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
 fun SizeRow(
-    font : MutableStateFlow<DoodleFont>
-){
-    
+    font: MutableStateFlow<DoodleFont>,
+    sizeSelected: MutableStateFlow<SizeOption>
+) {
+
     val selectedFont by font.collectAsState()
+    val selectedSize by sizeSelected.collectAsState()
 
     Row(modifier = Modifier.horizontalScroll(state = rememberScrollState())) {
 
@@ -44,14 +46,22 @@ fun SizeRow(
                         shape = CircleShape
                     )
                     .clip(CircleShape)
-                    .background(Color.White)
+                    .background(
+                        if (selectedSize == size) Color.Black else Color.White
+                    )
                     .clickable(
-                        onClick = {}
+                        onClick = {
+                            sizeSelected.value = size
+                        }
                     ),
                 contentAlignment = Alignment.Center
-            ){
+            ) {
 
-                Text(size, color = Color.Black, fontFamily = selectedFont.fontFamily)
+                Text(
+                    size.displayName,
+                    color = if (selectedSize == size) Color.White else Color.Black,
+                    fontFamily = selectedFont.fontFamily
+                )
 
             }
 

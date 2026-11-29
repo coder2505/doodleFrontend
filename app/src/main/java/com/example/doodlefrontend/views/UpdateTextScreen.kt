@@ -43,6 +43,7 @@ import com.example.doodlefrontend.views.updatetext.PreviewWidget
 import com.example.doodlefrontend.views.updatetext.SizeRow
 import com.example.doodlefrontend.views.updatetext.TypographyRow
 import com.example.doodlefrontend.views.updatetext.listOfColor
+import com.example.doodlefrontend.views.updatetext.listofSizes
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @Preview
@@ -57,6 +58,8 @@ fun UpdateScreenTextScreen(
         remember { MutableStateFlow(SharedPrefManager.getDoodleFont()) }
     val colorSelected =
         remember { MutableStateFlow(listOfColor[0].colorOption) }
+    val sizeSelected =
+        remember { MutableStateFlow(listofSizes[1]) }
     val textFieldState = rememberTextFieldState()
     val SnackbarHostState = remember { SnackbarHostState() }
 
@@ -107,6 +110,7 @@ fun UpdateScreenTextScreen(
                     width,
                     fontSelected,
                     colorSelected,
+                    sizeSelected,
                     textFieldState
                 )
 
@@ -136,7 +140,7 @@ fun UpdateScreenTextScreen(
                         )
                         TypographyRow(fontSelected)
                         Spacer(modifier = Modifier.height(8.dp))
-                        SizeRow(fontSelected)
+                        SizeRow(fontSelected, sizeSelected)
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             "Background Color",

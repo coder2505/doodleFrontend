@@ -1,10 +1,17 @@
 package com.example.doodlefrontend.views.updatetext
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 
 data class ColorOption(
     val displayName: String,
     val colorOption: Color
+)
+
+data class SizeOption(
+    val displayName: String,
+    val fontSize: TextUnit
 )
 
 val listOfColor = listOf(
@@ -18,4 +25,9 @@ val listOfColor = listOf(
     ColorOption(displayName = "Purple", colorOption = Color(0xFFB987F7))
 )
 
-val listofSizes = listOf("S","M","L","XL")
+val listofSizes = listOf(
+    SizeOption(displayName = "S", fontSize = 20.sp),
+    SizeOption(displayName = "M", fontSize = 35.sp),
+    SizeOption(displayName = "L", fontSize = 50.sp),
+    SizeOption(displayName = "XL", fontSize = 70.sp)
+)

@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
 import com.example.doodlefrontend.model.DoodleFont
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -28,11 +27,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 fun EditableTextField(
     textFieldState: TextFieldState,
     font: MutableStateFlow<DoodleFont>,
+    size: MutableStateFlow<SizeOption>,
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
     val selectedFont by font.collectAsState()
+    val selectedSize by size.collectAsState()
 
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -43,7 +44,7 @@ fun EditableTextField(
             textStyle = TextStyle(
                 fontFamily = selectedFont.fontFamily,
                 color = Color.Black,
-                fontSize = 30.sp,
+                fontSize = selectedSize.fontSize,
                 textAlign = TextAlign.Center
             ),
             keyboardOptions = KeyboardOptions(
@@ -66,7 +67,7 @@ fun EditableTextField(
                             style = TextStyle(
                                 fontFamily = selectedFont.fontFamily,
                                 color = Color.Gray,
-                                fontSize = 30.sp,
+                                fontSize = selectedSize.fontSize,
                                 textAlign = TextAlign.Center
                             ),
                             modifier = Modifier.fillMaxWidth()
