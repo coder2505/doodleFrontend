@@ -17,3 +17,5 @@ val listOfColor = listOf(
     ColorOption(displayName = "Pink", colorOption = Color(0xFFF7899C)),
     ColorOption(displayName = "Purple", colorOption = Color(0xFFB987F7))
 )
+
+val listofSizes = listOf("S","M","L","XL")

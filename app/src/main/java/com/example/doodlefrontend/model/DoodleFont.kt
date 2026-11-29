@@ -5,7 +5,6 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import com.example.doodlefrontend.R
 
-/** Supported doodle fonts with their bundled TTF resources and string key mapping. */
 enum class DoodleFont(
     val displayName: String,
     @param:FontRes val fontRes: Int

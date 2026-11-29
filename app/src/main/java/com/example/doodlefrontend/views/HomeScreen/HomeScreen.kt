@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -102,18 +103,19 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .fillMaxHeight(0.6f)
                             .padding(8.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(color = color)
                             .border(
                                 2.dp,
                                 Color.Black,
                                 shape = RoundedCornerShape(16.dp)
                             )
-                            .background(color = color)
                             .clickable(
                                 onClick = {
                                     navController.navigate(Routes.UpdateTextScreen)
                                 }
                             ),
-                        contentAlignment = Alignment.Center,
+                            contentAlignment = Alignment.Center,
                     ) {
 
                         Text(
