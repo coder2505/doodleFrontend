@@ -47,12 +47,12 @@ class UpdateTextViewModel @Inject constructor(
         }
     }
 
-    fun update(payload: String, color : String, font : String) {
+    fun update(payload: String, color : String, font : String, size : String) {
 
         viewModelScope.launch {
 
             val resp =
-                updateNameRepo.uploadName(payload = payload, background = color, font = font)
+                updateNameRepo.uploadName(payload = payload, background = color, font = font, size = size)
 
             if (resp.isSuccessful) {
                 Log.d("update view model","success babe wtf")
@@ -60,8 +60,9 @@ class UpdateTextViewModel @Inject constructor(
 
                 SharedPrefManager.setFont(font)
                 SharedPrefManager.setColor(color)
+                SharedPrefManager.setSize(size)
                 withContext(Dispatchers.IO) {
-                    WidgetUpdater.update(context, widget, payload, color, font)
+                    WidgetUpdater.update(context, widget, payload, color, font, size)
                 }
 
                 sharedFlowUpdateName.emit(HomeScreen.Success)

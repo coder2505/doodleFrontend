@@ -7,18 +7,23 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.currentState
 import com.example.doodlefrontend.model.DoodleFont
+import com.example.doodlefrontend.utils.SharedPrefManager
 import javax.inject.Inject
 
 class Widget @Inject constructor() : GlanceAppWidget() {
+
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     companion object {
 
         val KEY_PAYLOAD = stringPreferencesKey("payload")
         val KEY_COLOR = stringPreferencesKey("color")
         val KEY_FONT = stringPreferencesKey("font")
+        val KEY_SIZE = stringPreferencesKey("size")
 
     }
 
@@ -28,23 +33,21 @@ class Widget @Inject constructor() : GlanceAppWidget() {
 
         provideContent {
 
+            SharedPrefManager.init(context)
+
             val componentName = ComponentName(
                 context.packageName,
                 "com.example.doodlefrontend.MainActivity"
             )
 
-            val globalPrefs = context.getSharedPreferences(
-                "global_doodle_prefs",
-                Context.MODE_PRIVATE
-            )
-            val sharedpref: String = globalPrefs.getString("text", "null").toString()
-            val sharedFont: String = globalPrefs.getString("font", DoodleFont.DEFAULT.name)
-                ?: DoodleFont.DEFAULT.name
 
             val prefs = currentState<Preferences>()
-            val payload = prefs[KEY_PAYLOAD] ?: sharedpref
+            val payload = prefs[KEY_PAYLOAD] ?: SharedPrefManager.getText("null")
+
             val color = prefs[KEY_COLOR] ?: "#800522"
-            val font = DoodleFont.fromKeyOrNull(prefs[KEY_FONT])?.name ?: sharedFont
+            val font = prefs[KEY_FONT] ?: SharedPrefManager.getFont()
+            val size = prefs[KEY_SIZE] ?: SharedPrefManager.getSize()
+
 
             Log.d("shutup", "provideGlance: $color")
 
@@ -53,7 +56,8 @@ class Widget @Inject constructor() : GlanceAppWidget() {
                 componentName,
                 text = payload,
                 color = color,
-                font = font
+                font = font,
+                size = size
             )
         }
     }

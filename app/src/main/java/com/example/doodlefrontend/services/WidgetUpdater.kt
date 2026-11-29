@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.toArgb
 
 object WidgetUpdater {
     @JvmStatic
-    fun update(context: Context, widget: Widget, payload: String, color : String, font : String) {
+    fun update(context: Context, widget: Widget, payload: String, color : String, font : String, size : String) {
         runBlocking {
 
             val manager = GlanceAppWidgetManager(context)
@@ -24,6 +24,7 @@ object WidgetUpdater {
                     prefs[Widget.KEY_PAYLOAD] = payload
                     prefs[Widget.KEY_COLOR] = color
                     prefs[Widget.KEY_FONT] = font
+                    prefs[Widget.KEY_SIZE] = size
                 }
                 widget.update(context, glanceId)
             }

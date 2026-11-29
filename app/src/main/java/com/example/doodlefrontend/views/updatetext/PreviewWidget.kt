@@ -20,7 +20,7 @@ fun PreviewWidget(
     width: Int,
     font: MutableStateFlow<DoodleFont>,
     color: MutableStateFlow<Color>,
-    size: MutableStateFlow<SizeOption>,
+    size: MutableStateFlow<String>,
     textFieldState: TextFieldState,
 ) {
     Box(

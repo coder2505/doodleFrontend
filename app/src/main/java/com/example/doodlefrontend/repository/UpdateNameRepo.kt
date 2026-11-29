@@ -10,9 +10,11 @@ class UpdateNameRepo @Inject constructor(
     var retrofitInstance: RetrofitInstance
 ) {
 
-    suspend fun uploadName(payload : String, font : String, background : String): Response<Unit> {
+    suspend fun uploadName(payload : String, font : String, background : String, size : String): Response<Unit> {
 
-        return retrofitInstance.getInstance().updateText(UpdateText(payload=payload, font = font, color = background))
+        return retrofitInstance.getInstance().updateText(
+            UpdateText(payload = payload, font = font, color = background, size = size)
+        )
 
     }
 

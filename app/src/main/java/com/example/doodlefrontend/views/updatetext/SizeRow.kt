@@ -20,13 +20,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.doodlefrontend.model.DoodleFont
+import com.example.doodlefrontend.model.fontSizes
 import kotlinx.coroutines.flow.MutableStateFlow
 
 
 @Composable
 fun SizeRow(
     font: MutableStateFlow<DoodleFont>,
-    sizeSelected: MutableStateFlow<SizeOption>
+    sizeSelected: MutableStateFlow<String>
 ) {
 
     val selectedFont by font.collectAsState()
@@ -34,7 +35,7 @@ fun SizeRow(
 
     Row(modifier = Modifier.horizontalScroll(state = rememberScrollState())) {
 
-        listofSizes.forEach { size ->
+        fontSizes.keys.forEach { size ->
 
             Box(
                 modifier = Modifier
@@ -58,7 +59,7 @@ fun SizeRow(
             ) {
 
                 Text(
-                    size.displayName,
+                    size,
                     color = if (selectedSize == size) Color.White else Color.Black,
                     fontFamily = selectedFont.fontFamily
                 )

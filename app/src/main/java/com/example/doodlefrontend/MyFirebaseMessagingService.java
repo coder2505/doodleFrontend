@@ -30,8 +30,12 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         String text = message.getData().get("text");
         String color = message.getData().get("color");
         String font = message.getData().get("font");
+        String size = message.getData().get("size");
+        String resolvedSize = (size != null && !size.isBlank())
+                ? size
+                : SharedPrefManager.INSTANCE.getSize(SharedPrefManager.DEFAULT_SIZE);
 
-        Log.d("hi", "onMessageReceived: " + message + " font=" + font);
+        Log.d("hi", "onMessageReceived: " + message + " message " +message.getData());
 
         DoodleFont parsedFont = DoodleFont.fromKeyOrNull(font);
         String resolvedFont = (parsedFont != null)
@@ -42,7 +46,6 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         else{
             color = String.format("#%06X", (0xFFFFFF & Integer.parseInt(color)));
         }
-
 
         if (text != null) {
 
@@ -57,7 +60,10 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
             if (parsedFont != null) {
                 SharedPrefManager.INSTANCE.setFont(resolvedFont);
             }
-            WidgetUpdater.update(getApplicationContext(), widget, text, color, resolvedFont);
+            if (size != null && !size.isBlank()) {
+                SharedPrefManager.INSTANCE.setSize(resolvedSize);
+            }
+            WidgetUpdater.update(getApplicationContext(), widget, text, color, resolvedFont, resolvedSize);
         }
 
     }

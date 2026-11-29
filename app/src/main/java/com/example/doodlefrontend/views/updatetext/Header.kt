@@ -23,7 +23,8 @@ fun Header(
     updateTextViewModel: UpdateTextViewModel,
     textFieldState: TextFieldState,
     color: Color,
-    font: DoodleFont
+    font: DoodleFont,
+    size: String
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -41,7 +42,8 @@ fun Header(
                 updateTextViewModel.update(
                     payload = textFieldState.text.toString(),
                     color = color.toArgb().toString(),
-                    font = font.name
+                    font = font.name,
+                    size = size
                 )
             },
             colors = ButtonDefaults.buttonColors(containerColor = Color.Black)

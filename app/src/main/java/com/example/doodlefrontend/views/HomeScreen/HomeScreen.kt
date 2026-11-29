@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -37,6 +40,7 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.doodlefrontend.R
 import com.example.doodlefrontend.Routes
+import com.example.doodlefrontend.model.getFontSize
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
@@ -57,6 +61,7 @@ fun HomeScreen(
     var roomName = getRoomDetails.roomName.collectAsState()
     val color = SharedPrefManager.parseColor(SharedPrefManager.getColor())
     val doodleFont = SharedPrefManager.getDoodleFont()
+    val fontSize = getFontSize(SharedPrefManager.getSize())
 
     Log.d("hi", "HomeScreen: ${color}")
 
@@ -95,55 +100,38 @@ fun HomeScreen(
                     color = Color.Black
                 )
                 Box(
-                    contentAlignment = Alignment.Center
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.6f)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(color = color)
+                        .border(
+                            2.dp,
+                            Color.Black,
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        .clickable(
+                            onClick = {
+                                navController.navigate(Routes.UpdateTextScreen)
+                            }
+                        )
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .fillMaxHeight(0.6f)
-                            .padding(8.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(color = color)
-                            .border(
-                                2.dp,
-                                Color.Black,
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .clickable(
-                                onClick = {
-                                    navController.navigate(Routes.UpdateTextScreen)
-                                }
-                            ),
-                            contentAlignment = Alignment.Center,
-                    ) {
-
-                        Text(
-                            text.value,
+                    BasicText(
+                        text = text.value,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = TextStyle(
                             fontFamily = doodleFont.fontFamily,
                             color = Color.Black,
-                            fontSize = 40.sp
+                            fontSize = fontSize,
+                            textAlign = TextAlign.Center
+                        ),
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 12.sp,
+                            maxFontSize = fontSize
                         )
-
-                    }
-
-//
-//                    Image(
-//                        modifier = Modifier
-//                            .clickable(
-//                                onClick = {
-//                                    navController.navigate(Routes.UpdateTextScreen)
-//                                }
-//                            ),
-//                        contentDescription = "",
-//                        painter = painterResource(R.drawable.doodlebackground)
-//                    )
-
-                    Text(
-                        text.value,
-                        fontFamily = doodleFont.fontFamily,
-                        color = Color.Black,
-                        fontSize = 40.sp
                     )
                 }
                 Text(
