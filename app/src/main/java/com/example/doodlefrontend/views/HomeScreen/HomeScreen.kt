@@ -49,11 +49,12 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.doodlefrontend.R
 import com.example.doodlefrontend.Routes
+import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.model.getFontSize
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
-import com.example.doodlefrontend.utils.SharedPrefManager
+import com.example.doodlefrontend.utils.DoodleColorUtils
 import com.example.doodlefrontend.viewmodels.GetRoomDetailsViewModel
 import com.example.doodlefrontend.viewmodels.UpdateTextViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,12 +68,13 @@ fun HomeScreen(
     navController: NavController = rememberNavController()
 ) {
 
-    var text = updateTextViewModel.doodleText.collectAsState("")
-    var roomName = getRoomDetails.roomName.collectAsState()
-    var roomList = getRoomDetails.roomList.collectAsState()
-    val color = SharedPrefManager.parseColor(SharedPrefManager.getColor())
-    val doodleFont = SharedPrefManager.getDoodleFont()
-    val fontSize = getFontSize(SharedPrefManager.getSize())
+    val activeRoom = getRoomDetails.activeRoom.collectAsState().value
+    val text = activeRoom?.text ?: ""
+    val roomName = activeRoom?.roomName ?: ""
+    val roomList = getRoomDetails.allRooms.collectAsState().value
+    val color = DoodleColorUtils.parseColor(activeRoom?.color ?: DoodleColorUtils.DEFAULT_COLOR)
+    val doodleFont = activeRoom?.font ?: DoodleFont.DEFAULT
+    val fontSize = getFontSize(activeRoom?.size ?: DoodleColorUtils.DEFAULT_SIZE)
     val openSheet = remember { MutableStateFlow(false) }
 
     Log.d("hi", "HomeScreen: ${color}")
@@ -102,7 +104,7 @@ fun HomeScreen(
                     ) {
 
                         Text(
-                            roomName.value,
+                            roomName,
                             fontFamily = cursiveFont,
                             fontSize = 32.sp,
                             color = Color.Black
@@ -156,7 +158,7 @@ fun HomeScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     BasicText(
-                        text = text.value,
+                        text = text,
                         modifier = Modifier.fillMaxWidth(),
                         style = TextStyle(
                             fontFamily = doodleFont.fontFamily,
@@ -183,7 +185,18 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.weight(1f))
 
                 if(openSheet.collectAsState().value){
-                    ModalSheet(openSheet, roomList.value)
+                    ModalSheet(
+                        openModalSheet = openSheet,
+                        roomList = roomList,
+                        onRoomClick = { roomCode ->
+                            getRoomDetails.selectRoom(roomCode)
+                            openSheet.value = false
+                        },
+                        onAddRoomClick = {
+                            openSheet.value = false
+                            navController.navigate(Routes.JoinCreateScreen)
+                        }
+                    )
                 }
 
 

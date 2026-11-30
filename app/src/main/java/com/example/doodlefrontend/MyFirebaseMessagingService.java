@@ -4,12 +4,12 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
-import com.example.doodlefrontend.model.DoodleFont;
-import com.example.doodlefrontend.services.WidgetUpdater;
-import com.example.doodlefrontend.utils.SharedPrefManager;
-import com.example.doodlefrontend.views.widget.Widget;
+import com.example.doodlefrontend.repository.RoomRepository;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
+
+import java.util.Map;
+
 import dagger.hilt.EntryPoint;
 import dagger.hilt.EntryPoints;
 import dagger.hilt.InstallIn;
@@ -20,51 +20,47 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
     @EntryPoint
     @InstallIn(SingletonComponent.class)
     public interface MessagingServiceEntryPoint {
-        Widget widget();
+        RoomRepository roomRepository();
     }
 
     @Override
     public void onMessageReceived(@NonNull RemoteMessage message) {
         super.onMessageReceived(message);
 
-        String text = message.getData().get("text");
-        String color = message.getData().get("color");
-        String font = message.getData().get("font");
-        String size = message.getData().get("size");
-        String resolvedSize = (size != null && !size.isBlank())
-                ? size
-                : SharedPrefManager.INSTANCE.getSize(SharedPrefManager.DEFAULT_SIZE);
+        Map<String, String> data = message.getData();
+        String text = data.get("text");
+        String color = data.get("color");
+        String font = data.get("font");
+        String size = data.get("size");
+        Long roomCode = parseRoomCode(data);
 
-        Log.d("hi", "onMessageReceived: " + message + " message " +message.getData());
-
-        DoodleFont parsedFont = DoodleFont.fromKeyOrNull(font);
-        String resolvedFont = (parsedFont != null)
-                ? parsedFont.name()
-                : SharedPrefManager.INSTANCE.getDoodleFont().name();
-
-        if(color==null) color = "#77314d";
-        else{
-            color = String.format("#%06X", (0xFFFFFF & Integer.parseInt(color)));
-        }
+        Log.d("hi", "onMessageReceived: " + message + " message " + data);
 
         if (text != null) {
-
             MessagingServiceEntryPoint entryPoint = EntryPoints.get(
                     getApplicationContext(),
                     MessagingServiceEntryPoint.class
             );
 
-            Widget widget = entryPoint.widget();
-
-            SharedPrefManager.INSTANCE.setText(text);
-            if (parsedFont != null) {
-                SharedPrefManager.INSTANCE.setFont(resolvedFont);
-            }
-            if (size != null && !size.isBlank()) {
-                SharedPrefManager.INSTANCE.setSize(resolvedSize);
-            }
-            WidgetUpdater.update(getApplicationContext(), widget, text, color, resolvedFont, resolvedSize);
+            entryPoint.roomRepository().applyFcmUpdateBlocking(
+                    roomCode,
+                    text,
+                    color,
+                    font,
+                    size
+            );
         }
+    }
 
+    private Long parseRoomCode(Map<String, String> data) {
+        String raw = data.get("roomCode");
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

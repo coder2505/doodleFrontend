@@ -35,7 +35,7 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.model.getFontSize
-import com.example.doodlefrontend.utils.SharedPrefManager
+import com.example.doodlefrontend.utils.DoodleColorUtils
 
 @Composable
 fun WidgetContent(
@@ -52,7 +52,7 @@ fun WidgetContent(
     val rawHeightDp = widgetSize.height.value.takeIf { it.isFinite() && it > 32f } ?: 220f
     val contentWidthDp = (rawWidthDp - 32f).coerceAtLeast(1f)
     val contentHeightDp = (rawHeightDp - 32f).coerceAtLeast(1f)
-    val backgroundColor = SharedPrefManager.parseColor(color, Color(0xFF800522))
+    val backgroundColor = DoodleColorUtils.parseColor(color, Color(0xFF800522))
     val doodleFont = DoodleFont.fromKey(font)
     val textBitmap = renderTextBitmap(
         context = context,

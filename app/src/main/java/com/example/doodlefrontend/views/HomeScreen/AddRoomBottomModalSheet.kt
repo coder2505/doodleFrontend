@@ -28,6 +28,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.doodlefrontend.R
+import com.example.doodlefrontend.model.UserRoomEntity
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
 import com.example.doodlefrontend.ui.theme.peach
@@ -37,7 +38,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 @Composable
 fun ModalSheet(
     openModalSheet: MutableStateFlow<Boolean>,
-    roomList: List<Map<String, String>>
+    roomList: List<UserRoomEntity>,
+    onRoomClick: (Long) -> Unit,
+    onAddRoomClick: () -> Unit
 ) {
 
     ModalBottomSheet(
@@ -62,16 +65,16 @@ fun ModalSheet(
         ) {
             roomList.forEach { room ->
                 RoomSheetRow(
-                    badgeText = room["roomCode"] ?: "",
-                    labelText = room["roomName"] ?: "",
-                    onClick = {}
+                    badgeText = room.roomCode.toString(),
+                    labelText = room.roomName,
+                    onClick = { onRoomClick(room.roomCode) }
                 )
             }
 
             RoomSheetRow(
                 badgeText = "+",
                 labelText = "add a room",
-                onClick = {}
+                onClick = onAddRoomClick
             )
         }
     }

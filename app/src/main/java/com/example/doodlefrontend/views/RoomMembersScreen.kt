@@ -36,7 +36,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 @Composable
 fun RoomMembersScreen(
     listMembers : List<String> = listOf("manish", "anushka", "jagan", "yukta"),
-    roomNumber: Int = 502
+    roomNumber: Long = 502L
 ) {
 
     DoodleFrontendTheme() {

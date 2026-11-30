@@ -11,6 +11,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 import java.util.UUID
 
 interface BackendApiService {
@@ -46,10 +47,14 @@ interface BackendApiService {
     ) : Response<Unit>
 
     @GET("/widget/getText")
-    suspend fun getWidgetText(): Response<String>
+    suspend fun getWidgetText(
+        @Query("roomCode") roomCode: Long? = null
+    ): Response<String>
 
     @GET("/get/roomMembers")
-    suspend fun getRoomMembers() : Response<List<String>>
+    suspend fun getRoomMembers(
+        @Query("roomCode") roomCode: Long? = null
+    ) : Response<List<String>>
 
     @GET("/get/roomDetails")
     suspend fun getRoomDetails() : Response<List<Map<String, String>>>

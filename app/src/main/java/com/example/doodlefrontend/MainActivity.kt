@@ -1,6 +1,5 @@
 package com.example.doodlefrontend
 
-import android.content.SharedPreferences
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -16,7 +15,6 @@ import androidx.navigation.compose.rememberNavController
 import com.example.doodlefrontend.Routes.HomeScreen
 import com.example.doodlefrontend.repository.GetRoomDetails
 import com.example.doodlefrontend.security.TokenManager
-import com.example.doodlefrontend.utils.SharedPrefManager
 import com.example.doodlefrontend.viewmodels.GetRoomDetailsViewModel
 import com.example.doodlefrontend.viewmodels.GetRoomMembers
 import com.example.doodlefrontend.views.HomeScreen.HomeScreen
@@ -40,9 +38,6 @@ class MainActivity : ComponentActivity() {
     lateinit var tokenManager: TokenManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
-
-        SharedPrefManager.init(applicationContext)
-
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {

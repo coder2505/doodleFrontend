@@ -63,10 +63,9 @@ fun JoinRoom(
                 )
 
                 is JoinRoomUIEvents.Success -> {
-
-                    navController.navigate(Routes.HomeScreen)
-
-
+                    joinRoomViewModel.activateJoinedRoom(events.roomCode) {
+                        navController.navigate(Routes.HomeScreen)
+                    }
                 }
 
 

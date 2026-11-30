@@ -60,9 +60,9 @@ fun CreateRoomScreen2(
                     Column() {
 
                         doodleButton {
-
-                            navController.navigate(Routes.HomeScreen)
-
+                            createRoomViewModel.activateCreatedRoom {
+                                navController.navigate(Routes.HomeScreen)
+                            }
                         }
 
                     }

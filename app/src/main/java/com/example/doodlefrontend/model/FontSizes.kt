@@ -10,4 +10,5 @@ val fontSizes: Map<String, TextUnit> = mapOf(
     "XL" to 70.sp
 )
 
+
 fun getFontSize(size: String?): TextUnit = fontSizes[size] ?: 35.sp

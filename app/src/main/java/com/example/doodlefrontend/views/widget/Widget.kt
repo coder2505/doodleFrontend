@@ -11,12 +11,25 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.currentState
 import com.example.doodlefrontend.model.DoodleFont
-import com.example.doodlefrontend.utils.SharedPrefManager
+import com.example.doodlefrontend.repository.DAO_Room
+import com.example.doodlefrontend.utils.DoodleColorUtils
+import dagger.hilt.EntryPoint
+import dagger.hilt.EntryPoints
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 class Widget @Inject constructor() : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Exact
+
+    @EntryPoint
+    @InstallIn(SingletonComponent::class)
+    interface WidgetEntryPoint {
+        fun daoRoom(): DAO_Room
+    }
 
     companion object {
 
@@ -27,30 +40,26 @@ class Widget @Inject constructor() : GlanceAppWidget() {
 
     }
 
-
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-
+        val activeRoom = withContext(Dispatchers.IO) {
+            EntryPoints.get(context.applicationContext, WidgetEntryPoint::class.java)
+                .daoRoom()
+                .getActiveRoom()
+        }
 
         provideContent {
-
-            SharedPrefManager.init(context)
-
             val componentName = ComponentName(
                 context.packageName,
                 "com.example.doodlefrontend.MainActivity"
             )
 
-
             val prefs = currentState<Preferences>()
-            val payload = prefs[KEY_PAYLOAD] ?: SharedPrefManager.getText("null")
-
-            val color = prefs[KEY_COLOR] ?: "#800522"
-            val font = prefs[KEY_FONT] ?: SharedPrefManager.getFont()
-            val size = prefs[KEY_SIZE] ?: SharedPrefManager.getSize()
-
+            val payload = activeRoom?.text ?: prefs[KEY_PAYLOAD] ?: "null"
+            val color = activeRoom?.color ?: prefs[KEY_COLOR] ?: DoodleColorUtils.DEFAULT_WIDGET_COLOR
+            val font = activeRoom?.font?.name ?: prefs[KEY_FONT] ?: DoodleFont.DEFAULT.name
+            val size = activeRoom?.size ?: prefs[KEY_SIZE] ?: DoodleColorUtils.DEFAULT_SIZE
 
             Log.d("shutup", "provideGlance: $color")
-
 
             WidgetContent(
                 componentName,

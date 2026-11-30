@@ -8,12 +8,11 @@ class GetRoomDetails @Inject constructor(
     val retrofitInstance: RetrofitInstance
 ) {
 
-    suspend fun getRoomMembers() : Response<List<String>>{
-        return retrofitInstance.getInstance().getRoomMembers()
+    suspend fun getRoomMembers(roomCode: Long? = null): Response<List<String>> {
+        return retrofitInstance.getInstance().getRoomMembers(roomCode)
     }
 
-    suspend fun getRoomDetails(): Response<List<Map<String, String>>>{
+    suspend fun getRoomDetails(): Response<List<Map<String, String>>> {
         return retrofitInstance.getInstance().getRoomDetails()
     }
-
 }

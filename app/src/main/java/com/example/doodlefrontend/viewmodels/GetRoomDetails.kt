@@ -2,41 +2,44 @@ package com.example.doodlefrontend.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.doodlefrontend.repository.GetRoomDetails
+import com.example.doodlefrontend.model.UserRoomEntity
+import com.example.doodlefrontend.repository.RoomRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class GetRoomDetailsViewModel @Inject constructor(
-    val getRoomDetails: GetRoomDetails
-)  : ViewModel() {
+    private val roomRepository: RoomRepository
+) : ViewModel() {
 
-    private val _roomName = MutableStateFlow("")
-    private val _roomCode = MutableStateFlow(0)
-    private val _roomList = MutableStateFlow<List<Map<String, String>>>(emptyList())
+    val allRooms: StateFlow<List<UserRoomEntity>> = roomRepository.observeAllRooms()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val roomName : StateFlow<String> = _roomName.asStateFlow()
-    val roomCode : StateFlow<Int> = _roomCode.asStateFlow()
-    val roomList : StateFlow<List<Map<String, String>>> = _roomList.asStateFlow()
+    val activeRoom: StateFlow<UserRoomEntity?> = roomRepository.observeActiveRoom()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val roomName: StateFlow<String> = activeRoom
+        .map { it?.roomName ?: "" }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    val roomCode: StateFlow<Long> = activeRoom
+        .map { it?.roomCode ?: 0L }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
     init {
         viewModelScope.launch {
-            val details = getDetails()
-            _roomList.value = details
-            val firstRoom = details.firstOrNull()
-            if (firstRoom != null) {
-                _roomName.value = firstRoom["roomName"] ?: ""
-                _roomCode.value = firstRoom["roomCode"]?.toIntOrNull() ?: 0
-            }
+            roomRepository.syncOnAppOpen()
         }
     }
 
-    suspend fun getDetails() : List<Map<String, String>>{
-        return getRoomDetails.getRoomDetails().body() ?: emptyList()
+    fun selectRoom(roomCode: Long) {
+        viewModelScope.launch {
+            roomRepository.switchActiveRoom(roomCode)
+        }
     }
-
 }

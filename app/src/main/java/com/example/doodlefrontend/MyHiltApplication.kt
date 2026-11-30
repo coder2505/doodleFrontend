@@ -3,7 +3,6 @@ package com.example.doodlefrontend
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import com.example.doodlefrontend.utils.SharedPrefManager
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -20,9 +19,4 @@ class MyHiltApplication : Application(), Configuration.Provider {
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
             .build()
-
-    override fun onCreate() {
-        super.onCreate()
-        SharedPrefManager.init(this)
-    }
 }

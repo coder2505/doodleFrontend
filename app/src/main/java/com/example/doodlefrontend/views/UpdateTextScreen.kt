@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,12 +30,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.notcursiveFont
-import com.example.doodlefrontend.utils.SharedPrefManager
+import com.example.doodlefrontend.utils.DoodleColorUtils
 import com.example.doodlefrontend.viewmodels.UpdateTextViewModel
 import com.example.doodlefrontend.views.HomeScreen.HomeScreen
 import com.example.doodlefrontend.views.updatetext.BackgroundColorRow
@@ -53,14 +55,28 @@ fun UpdateScreenTextScreen(
 ) {
     val scrollState = rememberScrollState()
     val width = LocalConfiguration.current.screenWidthDp
+    val activeRoom by updateTextViewModel.activeRoom.collectAsStateWithLifecycle()
     val fontSelected =
-        remember { MutableStateFlow(SharedPrefManager.getDoodleFont()) }
+        remember { MutableStateFlow(activeRoom?.font ?: DoodleFont.DEFAULT) }
     val colorSelected =
-        remember { MutableStateFlow(listOfColor[0].colorOption) }
+        remember {
+            MutableStateFlow(
+                activeRoom?.color?.let { DoodleColorUtils.parseColor(it, listOfColor[0].colorOption) }
+                    ?: listOfColor[0].colorOption
+            )
+        }
     val sizeSelected =
-        remember { MutableStateFlow(SharedPrefManager.getSize()) }
+        remember { MutableStateFlow(activeRoom?.size ?: DoodleColorUtils.DEFAULT_SIZE) }
     val textFieldState = rememberTextFieldState()
     val SnackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(activeRoom?.roomCode) {
+        activeRoom?.let { room ->
+            fontSelected.value = room.font
+            sizeSelected.value = room.size
+            colorSelected.value = DoodleColorUtils.parseColor(room.color, listOfColor[0].colorOption)
+        }
+    }
 
 
     LaunchedEffect(Unit) {

@@ -100,4 +100,8 @@ dependencies {
     //icon pack
     implementation(libs.androidx.compose.material.icons.extended)
 
+
+    implementation(libs.androidx.room3.runtime)
+    ksp(libs.androidx.room3.compiler)
+
 }

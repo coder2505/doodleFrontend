@@ -5,14 +5,12 @@ import com.example.doodlefrontend.configurations.RetrofitInstance
 import retrofit2.Response
 import javax.inject.Inject
 
-
 class GetWidgetTextRepo @Inject constructor(
     val retrofitInstance: RetrofitInstance
 ) {
 
-    suspend fun getText(): Response<String> {
+    suspend fun getText(roomCode: Long? = null): Response<String> {
         Log.d("from repository", "calling get widget text")
-        return retrofitInstance.getInstance().getWidgetText()
+        return retrofitInstance.getInstance().getWidgetText(roomCode)
     }
-
 }
