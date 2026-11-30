@@ -12,7 +12,7 @@ class GetRoomDetails @Inject constructor(
         return retrofitInstance.getInstance().getRoomMembers()
     }
 
-    suspend fun getRoomDetails(): Response<Map<String,String>>{
+    suspend fun getRoomDetails(): Response<List<Map<String, String>>>{
         return retrofitInstance.getInstance().getRoomDetails()
     }
 

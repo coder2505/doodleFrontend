@@ -52,6 +52,6 @@ interface BackendApiService {
     suspend fun getRoomMembers() : Response<List<String>>
 
     @GET("/get/roomDetails")
-    suspend fun getRoomDetails() : Response<Map<String, String>>
+    suspend fun getRoomDetails() : Response<List<Map<String, String>>>
 
 }

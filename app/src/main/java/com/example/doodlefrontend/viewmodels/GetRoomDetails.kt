@@ -17,21 +17,26 @@ class GetRoomDetailsViewModel @Inject constructor(
 
     private val _roomName = MutableStateFlow("")
     private val _roomCode = MutableStateFlow(0)
+    private val _roomList = MutableStateFlow<List<Map<String, String>>>(emptyList())
 
     val roomName : StateFlow<String> = _roomName.asStateFlow()
     val roomCode : StateFlow<Int> = _roomCode.asStateFlow()
+    val roomList : StateFlow<List<Map<String, String>>> = _roomList.asStateFlow()
 
     init {
         viewModelScope.launch {
             val details = getDetails()
-            _roomName.value = details.getValue("roomName")
-            _roomCode.value = details.getValue("roomCode").toInt()
-
+            _roomList.value = details
+            val firstRoom = details.firstOrNull()
+            if (firstRoom != null) {
+                _roomName.value = firstRoom["roomName"] ?: ""
+                _roomCode.value = firstRoom["roomCode"]?.toIntOrNull() ?: 0
+            }
         }
     }
 
-    suspend fun getDetails() : Map<String, String>{
-        return getRoomDetails.getRoomDetails().body() ?: mapOf()
+    suspend fun getDetails() : List<Map<String, String>>{
+        return getRoomDetails.getRoomDetails().body() ?: emptyList()
     }
 
 }
