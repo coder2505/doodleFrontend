@@ -210,7 +210,8 @@ class RoomRepository @Inject constructor(
                 payload = room.text,
                 color = room.color,
                 font = room.font.name,
-                size = room.size
+                size = room.size,
+                roomCode = room.roomCode
             )
         }
     }

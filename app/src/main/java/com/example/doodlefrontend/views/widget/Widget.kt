@@ -4,13 +4,17 @@ import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.currentState
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.example.doodlefrontend.model.DoodleFont
+import com.example.doodlefrontend.model.UserRoomEntity
 import com.example.doodlefrontend.repository.DAO_Room
 import com.example.doodlefrontend.utils.DoodleColorUtils
 import dagger.hilt.EntryPoint
@@ -37,14 +41,43 @@ class Widget @Inject constructor() : GlanceAppWidget() {
         val KEY_COLOR = stringPreferencesKey("color")
         val KEY_FONT = stringPreferencesKey("font")
         val KEY_SIZE = stringPreferencesKey("size")
+        val ROOM_ID = longPreferencesKey("roomId")
 
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val activeRoom = withContext(Dispatchers.IO) {
-            EntryPoints.get(context.applicationContext, WidgetEntryPoint::class.java)
-                .daoRoom()
-                .getActiveRoom()
+
+         val intialPrefs = getAppWidgetState(
+            context,
+            PreferencesGlanceStateDefinition,
+            id
+        )
+
+        var room : UserRoomEntity?
+
+        if(intialPrefs[ROOM_ID]!=null) {
+
+            room = withContext(Dispatchers.IO) {
+                intialPrefs[ROOM_ID]?.let {
+                    EntryPoints.get(
+                        context.applicationContext,
+                        WidgetEntryPoint::class.java
+                    )
+                        .daoRoom()
+                        .getRoomByCode(it)
+                }
+            }
+        }
+
+            else {
+                room = withContext(Dispatchers.IO) {
+                    EntryPoints.get(
+                        context.applicationContext,
+                        WidgetEntryPoint::class.java
+                    )
+                        .daoRoom()
+                        .getActiveRoom()
+                }
         }
 
         provideContent {
@@ -54,10 +87,10 @@ class Widget @Inject constructor() : GlanceAppWidget() {
             )
 
             val prefs = currentState<Preferences>()
-            val payload = activeRoom?.text ?: prefs[KEY_PAYLOAD] ?: "null"
-            val color = activeRoom?.color ?: prefs[KEY_COLOR] ?: DoodleColorUtils.DEFAULT_WIDGET_COLOR
-            val font = activeRoom?.font?.name ?: prefs[KEY_FONT] ?: DoodleFont.DEFAULT.name
-            val size = activeRoom?.size ?: prefs[KEY_SIZE] ?: DoodleColorUtils.DEFAULT_SIZE
+            val payload = prefs[KEY_PAYLOAD] ?: room?.text ?: "null"
+            val color = prefs[KEY_COLOR] ?: room?.color ?: DoodleColorUtils.DEFAULT_WIDGET_COLOR
+            val font =  prefs[KEY_FONT] ?: room?.font ?: DoodleFont.DEFAULT.name
+            val size = prefs[KEY_SIZE] ?: room?.size ?: DoodleColorUtils.DEFAULT_SIZE
 
             Log.d("shutup", "provideGlance: $color")
 
@@ -65,7 +98,7 @@ class Widget @Inject constructor() : GlanceAppWidget() {
                 componentName,
                 text = payload,
                 color = color,
-                font = font,
+                font = font as String,
                 size = size
             )
         }

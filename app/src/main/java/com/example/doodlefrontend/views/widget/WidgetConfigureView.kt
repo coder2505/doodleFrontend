@@ -1,6 +1,8 @@
 package com.example.doodlefrontend.views.widget
 
+import android.appwidget.AppWidgetManager
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -26,15 +28,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import com.example.doodlefrontend.R
-import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.model.UserRoomEntity
 import com.example.doodlefrontend.repository.DAO_Room
+import com.example.doodlefrontend.services.WidgetUpdater
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
 import com.example.doodlefrontend.ui.theme.peach
@@ -43,10 +45,13 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class WidgetConfigureView: ComponentActivity() {
+class WidgetConfigureView : ComponentActivity() {
 
     @Inject
-    lateinit var daoRoom : DAO_Room
+    lateinit var daoRoom: DAO_Room
+
+    @Inject
+    lateinit var widget: Widget
 
     var rooms: List<UserRoomEntity> = listOf()
 
@@ -54,75 +59,105 @@ class WidgetConfigureView: ComponentActivity() {
 
         super.onCreate(savedInstanceState)
 
+        setResult(RESULT_CANCELED)
+
         lifecycleScope.launch {
-
             rooms = daoRoom.getAll()
-
         }
 
-        setContent {
+        val appWidgetId = intent.getIntExtra(
+            AppWidgetManager.EXTRA_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID
+        )
 
-            DialogPopUp(
-                rooms
+        val glanceId =
+            GlanceAppWidgetManager(this@WidgetConfigureView).getGlanceIdBy(
+                appWidgetId
             )
 
-        }
 
-    }
 
-}
+        setContent {
+            Dialog(onDismissRequest = {}) {
 
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun DialogPopUp(
-    rooms : List<UserRoomEntity> = listOf(
-        UserRoomEntity(
-            roomCode = 804,
-            roomName = "test rooom",
-            text = "sweet home alabama",
-            color = "red",
-            font = DoodleFont.HAND_WRITTEN,
-            size = "M",
-            isActiveRoom = false,
-        )
-    )
-){
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .background(color = Color(0x00000000)),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
 
-    Dialog(onDismissRequest = {}) {
+                        Text(
+                            "Please Select The Room: ",
+                            fontFamily = notcursiveFont
+                        )
 
-        Card(
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-        ) {
-            Column(
-                modifier = Modifier.padding(8.dp).background(color = Color(0x00000000)),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+                        Spacer(modifier = Modifier.height(8.dp))
 
-                Text("Please Select The Room: ", fontFamily = notcursiveFont)
+                        rooms.forEach { room ->
 
-                Spacer(modifier = Modifier.height(8.dp))
+                            RoomSheetRow(
+                                badgeText = room.roomCode.toString(),
+                                labelText = room.roomName,
+                                onClick = {
 
-                rooms.forEach { room ->
+                                    Log.d("inside onclick", "onCreate: $room")
 
-                    RoomSheetRow(
-                        badgeText = room.roomCode.toString(),
-                        labelText = room.text,
-                        onClick = {}
-                    )
+                                    WidgetUpdater.widgetInit(
+                                        this@WidgetConfigureView,
+                                        widget,
+                                        payload = room.text,
+                                        color = room.color,
+                                        font = room.color,
+                                        size = room.size,
+                                        roomCode = room.roomCode,
+                                        glanceId = glanceId
+
+                                    )
+
+                                    setResult(RESULT_OK)
+                                    finish()
+                                }
+                            )
+
+                        }
+
+
+                    }
+
 
                 }
 
-
             }
-
 
         }
 
     }
 
+//    private fun onClickRoom(appWidgetId : Int, roomId : Long){
+//        lifecycleScope.launch {
+//            val context = this@WidgetConfigureView
+//            val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
+//
+//            updateAppWidgetState(context, glanceId){ preferences ->
+//                preferences[Widget.ROOM_ID] = roomId
+//            }
+//
+//
+//
+//
+//
+//        }
+//    }
 
 }
+
 
 @Composable
 private fun RoomSheetRow(
