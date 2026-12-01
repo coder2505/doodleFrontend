@@ -48,6 +48,7 @@ fun WidgetContent(
     val context = LocalContext.current
     val widgetSize = LocalSize.current
     val metrics = context.resources.displayMetrics
+
     val rawWidthDp = widgetSize.width.value.takeIf { it.isFinite() && it > 32f } ?: 220f
     val rawHeightDp = widgetSize.height.value.takeIf { it.isFinite() && it > 32f } ?: 220f
     val contentWidthDp = (rawWidthDp - 32f).coerceAtLeast(1f)

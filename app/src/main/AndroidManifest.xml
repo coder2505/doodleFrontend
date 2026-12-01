@@ -24,6 +24,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".views.widget.WidgetConfigureView"
+            android:exported="true"
+            android:theme="@style/Theme.TransparentWidgetConfig">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <meta-data
             android:name="firebase_messaging_installation_id_enabled"
             android:value="true" />
