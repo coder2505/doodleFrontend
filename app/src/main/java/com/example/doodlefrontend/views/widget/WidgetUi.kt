@@ -12,10 +12,8 @@ import android.text.TextPaint
 import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
-import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -100,7 +98,7 @@ private fun renderTextBitmap(
     contentHeightDp: Float
 ): Bitmap {
     val metrics = context.resources.displayMetrics
-    val textColor = if (ColorUtils.calculateLuminance(backgroundColor.toArgb()) > 0.5) {
+    val textColor = if (backgroundColor == Color(0xFF2B2B2B) || backgroundColor == Color.Black) {
         android.graphics.Color.WHITE
     } else {
         android.graphics.Color.BLACK

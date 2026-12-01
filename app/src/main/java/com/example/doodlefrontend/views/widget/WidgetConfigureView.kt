@@ -1,6 +1,7 @@
 package com.example.doodlefrontend.views.widget
 
 import android.appwidget.AppWidgetManager
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -17,10 +18,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.paint
@@ -32,16 +37,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.lifecycle.lifecycleScope
 import com.example.doodlefrontend.R
-import com.example.doodlefrontend.model.UserRoomEntity
 import com.example.doodlefrontend.repository.DAO_Room
 import com.example.doodlefrontend.services.WidgetUpdater
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
 import com.example.doodlefrontend.ui.theme.peach
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -53,32 +55,32 @@ class WidgetConfigureView : ComponentActivity() {
     @Inject
     lateinit var widget: Widget
 
-    var rooms: List<UserRoomEntity> = listOf()
-
     override fun onCreate(savedInstanceState: Bundle?) {
 
         super.onCreate(savedInstanceState)
-
-        setResult(RESULT_CANCELED)
-
-        lifecycleScope.launch {
-            rooms = daoRoom.getAll()
-        }
 
         val appWidgetId = intent.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+
+        val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+        setResult(RESULT_CANCELED, resultValue)
 
         val glanceId =
             GlanceAppWidgetManager(this@WidgetConfigureView).getGlanceIdBy(
                 appWidgetId
             )
 
-
-
         setContent {
-            Dialog(onDismissRequest = {}) {
+            val rooms by daoRoom.observeAll().collectAsState(initial = emptyList())
+
+            Dialog(onDismissRequest = { finish() }) {
 
                 Card(
                     modifier = Modifier
@@ -88,7 +90,7 @@ class WidgetConfigureView : ComponentActivity() {
                     Column(
                         modifier = Modifier
                             .padding(8.dp)
-                            .background(color = Color(0x00000000)),
+                            .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -114,14 +116,14 @@ class WidgetConfigureView : ComponentActivity() {
                                         widget,
                                         payload = room.text,
                                         color = room.color,
-                                        font = room.color,
+                                        font = room.font.name,
                                         size = room.size,
                                         roomCode = room.roomCode,
                                         glanceId = glanceId
 
                                     )
 
-                                    setResult(RESULT_OK)
+                                    setResult(RESULT_OK, resultValue)
                                     finish()
                                 }
                             )

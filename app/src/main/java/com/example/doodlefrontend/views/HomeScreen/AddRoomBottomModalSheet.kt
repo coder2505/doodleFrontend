@@ -47,7 +47,7 @@ fun ModalSheet(
         onDismissRequest = {
             openModalSheet.value = false
         },
-        sheetState = rememberModalBottomSheetState(),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = peach,
         shape = RectangleShape,
         dragHandle = null

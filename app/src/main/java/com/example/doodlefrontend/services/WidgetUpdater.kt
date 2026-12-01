@@ -58,8 +58,7 @@ object WidgetUpdater {
             val manager = GlanceAppWidgetManager(context)
             val glanceIds = manager.getGlanceIds(widget.javaClass)
 
-            Log.d("inside", glanceIds[0].toString())
-            Log.d("inside", "color: ${color}")
+            Log.d("inside", "color: $color")
             Log.d("inside", "roomText: $payload")
 
 

@@ -89,16 +89,14 @@ class RoomRepository @Inject constructor(
                 font = resolvedFont,
                 size = resolvedSize
             )
-            if (targetRoom.isActiveRoom) {
-                syncWidget(
-                    targetRoom.copy(
-                        text = text,
-                        color = resolvedColor,
-                        font = resolvedFont,
-                        size = resolvedSize
-                    )
+            syncWidget(
+                targetRoom.copy(
+                    text = text,
+                    color = resolvedColor,
+                    font = resolvedFont,
+                    size = resolvedSize
                 )
-            }
+            )
         } else if (roomCode != null) {
             val shouldActivate = daoRoom.getActiveRoom() == null
             val newRoom = UserRoomEntity(
@@ -173,7 +171,7 @@ class RoomRepository @Inject constructor(
             if (daoRoom.getActiveRoom() == null && firstSyncedCode != null) {
                 daoRoom.setActiveRoom(firstSyncedCode)
             }
-            daoRoom.getActiveRoom()?.let { syncWidget(it) }
+            daoRoom.getAll().forEach { syncWidget(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

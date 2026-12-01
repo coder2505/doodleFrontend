@@ -89,7 +89,7 @@ class Widget @Inject constructor() : GlanceAppWidget() {
             val prefs = currentState<Preferences>()
             val payload = prefs[KEY_PAYLOAD] ?: room?.text ?: "null"
             val color = prefs[KEY_COLOR] ?: room?.color ?: DoodleColorUtils.DEFAULT_WIDGET_COLOR
-            val font =  prefs[KEY_FONT] ?: room?.font ?: DoodleFont.DEFAULT.name
+            val font = prefs[KEY_FONT] ?: room?.font?.name ?: DoodleFont.DEFAULT.name
             val size = prefs[KEY_SIZE] ?: room?.size ?: DoodleColorUtils.DEFAULT_SIZE
 
             Log.d("shutup", "provideGlance: $color")
@@ -98,7 +98,7 @@ class Widget @Inject constructor() : GlanceAppWidget() {
                 componentName,
                 text = payload,
                 color = color,
-                font = font as String,
+                font = font,
                 size = size
             )
         }
