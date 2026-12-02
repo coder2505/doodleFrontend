@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -23,6 +24,7 @@ import com.example.doodlefrontend.Routes
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
+import com.example.doodlefrontend.utils.ToastUtils
 import com.example.doodlefrontend.viewmodels.CreateRoomViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +39,8 @@ fun CreateRoomScreen2(
 ){
 
     val roomCode by createRoomViewModel.uiState.collectAsStateWithLifecycle()
+    val isLoading by createRoomViewModel.isLoading.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     DoodleFrontendTheme {
 
@@ -59,9 +63,12 @@ fun CreateRoomScreen2(
 
                     Column() {
 
-                        doodleButton {
+                        doodleButton(isLoading = isLoading) {
                             createRoomViewModel.activateCreatedRoom {
-                                navController.navigate(Routes.HomeScreen)
+                                ToastUtils.show(context, "Entering room...")
+                                navController.navigate(Routes.HomeScreen) {
+                                    popUpTo(navController.graph.id) { inclusive = true }
+                                }
                             }
                         }
 

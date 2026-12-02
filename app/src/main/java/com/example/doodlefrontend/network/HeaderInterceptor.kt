@@ -12,17 +12,26 @@ class HeaderInterceptor @Inject constructor(
 
     override fun intercept(chain: Interceptor.Chain): Response {
 
-        val currentRequest = chain.request().newBuilder()
-        currentRequest.addHeader(
-            "Authorization", "Bearer ".plus(
-                tokenManager.getAccessToken()
-            )
-        )
-
-        Log.d("request", "intercept: ${chain.request()}")
+        val request = chain.request()
+        val currentRequest = request.newBuilder()
+        val token = tokenManager.getAccessToken()
+        if (!token.isNullOrBlank() && !request.url.encodedPath.startsWith("/login/")) {
+            currentRequest.addHeader("Authorization", "Bearer $token")
+        }
 
         val newRequest = currentRequest.build()
-        return chain.proceed(newRequest)
+        val endpoint = "${newRequest.method} ${newRequest.url.encodedPath}"
+        Log.d("BackendCall", "request sent: $endpoint")
+
+        return try {
+            val response = chain.proceed(newRequest)
+            val status = if (response.isSuccessful) "accepted" else "failed"
+            Log.d("BackendCall", "request $status: $endpoint (${response.code})")
+            response
+        } catch (e: Exception) {
+            Log.d("BackendCall", "request failed: $endpoint (${e.javaClass.simpleName}: ${e.message})")
+            throw e
+        }
 
     }
 

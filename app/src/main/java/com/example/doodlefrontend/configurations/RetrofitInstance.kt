@@ -7,28 +7,38 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.converter.scalars.ScalarsConverterFactory
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import javax.inject.Singleton
 
+@Singleton
 class RetrofitInstance @Inject constructor(
     var headerInterceptor: HeaderInterceptor,
     var refreshInterceptor: RefreshInterceptor
 ){
 
     private val BASE_URL =
-        "https://harmony-hulkier-caridad.ngrok-free.dev"
+        "https://doodlebackend-lq3x.onrender.com"
 
-    fun getInstance(): BackendApiService {
+    private val apiService: BackendApiService by lazy {
+        val client = OkHttpClient.Builder()
+            .connectTimeout(60, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .addInterceptor(headerInterceptor)
+            .addInterceptor(refreshInterceptor)
+            .build()
 
-        val interceptors = OkHttpClient.Builder().addInterceptor(headerInterceptor).addInterceptor(refreshInterceptor).build()
-
-
-        return Retrofit.Builder()
+        Retrofit.Builder()
             .addConverterFactory(ScalarsConverterFactory.create())
             .addConverterFactory(GsonConverterFactory.create())
             .baseUrl(BASE_URL)
-            .client(interceptors)
-            .build().create(BackendApiService::class.java)
+            .client(client)
+            .build()
+            .create(BackendApiService::class.java)
     }
+
+    fun getInstance(): BackendApiService = apiService
 
 
 }

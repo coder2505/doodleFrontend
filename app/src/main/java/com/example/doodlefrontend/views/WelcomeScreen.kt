@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -95,6 +97,8 @@ fun WelcomeScreen(navController: NavController = rememberNavController()) {
 @Preview
 fun button(
     photoId: Painter = painterResource(R.drawable.doodlerectagle1),
+    enabled: Boolean = true,
+    isLoading: Boolean = false,
     onclick: () -> Unit = {}
 ) {
 
@@ -105,8 +109,10 @@ fun button(
 
     Button(
         onClick = onclick,
+        enabled = enabled && !isLoading,
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent
         ),
         modifier = Modifier
             .width((width * 0.8).dp)
@@ -117,10 +123,18 @@ fun button(
             )
     ) {
 
-        Image(
-            painter = painterResource,
-            contentDescription = null,
-        )
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(32.dp),
+                color = Color.Black,
+                strokeWidth = 3.dp
+            )
+        } else {
+            Image(
+                painter = painterResource,
+                contentDescription = null,
+            )
+        }
 
     }
 

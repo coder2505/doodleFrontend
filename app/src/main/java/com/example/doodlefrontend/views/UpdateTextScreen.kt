@@ -1,5 +1,6 @@
 package com.example.doodlefrontend.views
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -33,10 +35,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
+import com.example.doodlefrontend.Routes
 import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.notcursiveFont
 import com.example.doodlefrontend.utils.DoodleColorUtils
+import com.example.doodlefrontend.utils.ToastUtils
 import com.example.doodlefrontend.viewmodels.UpdateTextViewModel
 import com.example.doodlefrontend.views.HomeScreen.HomeScreen
 import com.example.doodlefrontend.views.updatetext.BackgroundColorRow
@@ -69,6 +73,8 @@ fun UpdateScreenTextScreen(
         remember { MutableStateFlow(activeRoom?.size ?: DoodleColorUtils.DEFAULT_SIZE) }
     val textFieldState = rememberTextFieldState()
     val SnackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val isUpdating by updateTextViewModel.isUpdating.collectAsStateWithLifecycle()
 
     LaunchedEffect(activeRoom?.roomCode) {
         activeRoom?.let { room ->
@@ -83,14 +89,24 @@ fun UpdateScreenTextScreen(
 
         updateTextViewModel.sharedFlowUpdateName.collect { events ->
 
-            if (events is HomeScreen.Success) {
+            when (events) {
+                is HomeScreen.Sending -> {
+                    ToastUtils.show(context, "Sending doodle...")
+                }
 
-                navController.popBackStack()
+                is HomeScreen.Success -> {
+                    ToastUtils.show(context, "Doodle updated!")
+                    if (!navController.popBackStack(Routes.HomeScreen, inclusive = false)) {
+                        navController.navigate(Routes.HomeScreen) {
+                            launchSingleTop = true
+                        }
+                    }
+                }
 
-            } else if (events is HomeScreen.ShowSnackBar) {
-
-                SnackbarHostState.showSnackbar(events.message)
-
+                is HomeScreen.ShowSnackBar -> {
+                    ToastUtils.show(context, events.message, Toast.LENGTH_LONG)
+                    SnackbarHostState.showSnackbar(events.message)
+                }
             }
 
 
@@ -119,7 +135,8 @@ fun UpdateScreenTextScreen(
                     textFieldState = textFieldState,
                     color = colorSelected.collectAsState().value,
                     font = fontSelected.collectAsState().value,
-                    size = sizeSelected.collectAsState().value
+                    size = sizeSelected.collectAsState().value,
+                    isLoading = isUpdating
                 )
                 Spacer(Modifier.height(32.dp))
                 PreviewWidget(

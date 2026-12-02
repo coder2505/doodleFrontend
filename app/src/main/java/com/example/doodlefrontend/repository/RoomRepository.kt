@@ -202,15 +202,21 @@ class RoomRepository @Inject constructor(
 
     private suspend fun syncWidget(room: UserRoomEntity) {
         withContext(Dispatchers.IO) {
-            WidgetUpdater.update(
-                context = context,
-                widget = widget,
-                payload = room.text,
-                color = room.color,
-                font = room.font.name,
-                size = room.size,
-                roomCode = room.roomCode
-            )
+            try {
+                WidgetUpdater.update(
+                    context = context,
+                    widget = widget,
+                    payload = room.text,
+                    color = room.color,
+                    font = room.font.name,
+                    size = room.size,
+                    roomCode = room.roomCode
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("RoomRepository", "Failed to sync widget", e)
+            }
         }
     }
 }

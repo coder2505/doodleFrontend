@@ -238,6 +238,7 @@ fun ProfileButton(navController: NavController) {
 
 sealed class HomeScreen {
 
+    object Sending : HomeScreen()
     class ShowSnackBar(val message: String) : HomeScreen()
     object Success : HomeScreen()
 
