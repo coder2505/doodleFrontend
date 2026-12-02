@@ -17,11 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
+import com.example.doodlefrontend.utils.HapticUtils
 import com.example.doodlefrontend.viewmodels.UpdateTextViewModel
 
 @Composable
@@ -33,6 +35,8 @@ fun Header(
     size: String,
     isLoading: Boolean = false
 ) {
+    val currentView = LocalView.current
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -46,6 +50,7 @@ fun Header(
         )
         Button(
             onClick = {
+                HapticUtils.performSubmitHaptic(currentView)
                 Log.d("onclick", "Header: ${font.name}")
                 updateTextViewModel.update(
                     payload = textFieldState.text.toString(),

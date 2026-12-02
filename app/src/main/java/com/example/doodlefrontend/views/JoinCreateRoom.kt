@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,7 @@ import com.example.doodlefrontend.R
 import com.example.doodlefrontend.Routes
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.cursiveFont
+import com.example.doodlefrontend.utils.HapticUtils
 
 @Composable
 @Preview
@@ -64,9 +66,13 @@ fun JoinCreateRoom(navController: NavController = rememberNavController()) {
 @Preview
 @Composable
 fun JoinRoomButton(onclick : () -> Unit = {}){
+    val currentView = LocalView.current
 
         Button(
-            onClick = onclick,
+            onClick = {
+                HapticUtils.performSubmitHaptic(currentView)
+                onclick()
+            },
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.Transparent
             ),
@@ -83,9 +89,13 @@ fun JoinRoomButton(onclick : () -> Unit = {}){
 @Preview
 @Composable
 fun CreateRoomButton(onclick : () -> Unit = {}) {
+    val currentView = LocalView.current
 
     Button(
-        onClick = onclick,
+        onClick = {
+            HapticUtils.performSubmitHaptic(currentView)
+            onclick()
+        },
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent
         ),

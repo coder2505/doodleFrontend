@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,6 +46,7 @@ import com.example.doodlefrontend.model.DoodleAsteroid
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
+import com.example.doodlefrontend.utils.HapticUtils
 import kotlin.random.Random
 
 @Composable
@@ -104,11 +106,15 @@ fun button(
 
     val width: Int = LocalConfiguration.current.screenWidthDp
     val height: Int = LocalConfiguration.current.screenHeightDp
+    val currentView = LocalView.current
 
     val painterResource = painterResource(R.drawable.arrowdoodle)
 
     Button(
-        onClick = onclick,
+        onClick = {
+            HapticUtils.performSubmitHaptic(currentView)
+            onclick()
+        },
         enabled = enabled && !isLoading,
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,

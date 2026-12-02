@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.doodlefrontend.R
 import com.example.doodlefrontend.Routes
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
+import com.example.doodlefrontend.utils.HapticUtils
 import com.example.doodlefrontend.utils.ToastUtils
 import com.example.doodlefrontend.viewmodels.CreateRoomViewModel
 import com.example.doodlefrontend.viewmodels.UIEventsCreateRoom
@@ -132,11 +134,15 @@ fun doodleButton(
 
     val width: Int = LocalConfiguration.current.screenWidthDp
     val height: Int = LocalConfiguration.current.screenHeightDp
+    val currentView = LocalView.current
 
     val painterResource = photoId
 
     Button(
-        onClick = onclick,
+        onClick = {
+            HapticUtils.performSubmitHaptic(currentView)
+            onclick()
+        },
         enabled = enabled && !isLoading,
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,

@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +56,7 @@ import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
 import com.example.doodlefrontend.utils.DoodleColorUtils
+import com.example.doodlefrontend.utils.HapticUtils
 import com.example.doodlefrontend.viewmodels.GetRoomDetailsViewModel
 import com.example.doodlefrontend.viewmodels.UpdateTextViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,6 +78,7 @@ fun HomeScreen(
     val doodleFont = activeRoom?.font ?: DoodleFont.DEFAULT
     val fontSize = getFontSize(activeRoom?.size ?: DoodleColorUtils.DEFAULT_SIZE)
     val openSheet = remember { MutableStateFlow(false) }
+    val currentView = LocalView.current
 
     Log.d("hi", "HomeScreen: ${color}")
 
@@ -88,7 +91,6 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(horizontal = 2.dp)
             ) {
 
                 Row(
@@ -98,8 +100,11 @@ fun HomeScreen(
                         modifier = Modifier.clickable(
                             onClick = {
                                 openSheet.value = true
+                                HapticUtils.performButtonHaptic(currentView)
                             }
-                        ),
+                        ).
+                            padding(horizontal = 4.dp).
+                        fillMaxWidth(0.8f),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
 
@@ -151,6 +156,7 @@ fun HomeScreen(
                         )
                         .clickable(
                             onClick = {
+                                HapticUtils.performPreviewTapHaptic(currentView)
                                 navController.navigate(Routes.UpdateTextScreen)
                             }
                         )
@@ -211,8 +217,11 @@ fun HomeScreen(
 
 @Composable
 fun ProfileButton(navController: NavController) {
+    val currentView = LocalView.current
+
     Button(
         onClick = {
+            HapticUtils.performButtonHaptic(currentView)
             navController.navigate(Routes.RoomMembersScreen)
         },
         colors = ButtonDefaults.buttonColors(

@@ -18,7 +18,7 @@ class RetrofitInstance @Inject constructor(
 ){
 
     private val BASE_URL =
-        "https://doodlebackend-lq3x.onrender.com"
+        "https://harmony-hulkier-caridad.ngrok-free.dev"
 
     private val apiService: BackendApiService by lazy {
         val client = OkHttpClient.Builder()

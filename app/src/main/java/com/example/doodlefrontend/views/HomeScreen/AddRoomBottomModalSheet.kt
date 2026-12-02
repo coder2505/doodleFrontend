@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,6 +33,7 @@ import com.example.doodlefrontend.model.UserRoomEntity
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
 import com.example.doodlefrontend.ui.theme.peach
+import com.example.doodlefrontend.utils.HapticUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,6 +88,8 @@ private fun RoomSheetRow(
     labelText: String,
     onClick: () -> Unit = {}
 ) {
+    val currentView = LocalView.current
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -94,7 +98,10 @@ private fun RoomSheetRow(
                 painter = painterResource(R.drawable.editbackground),
                 contentScale = ContentScale.FillBounds
             )
-            .clickable(onClick = onClick)
+            .clickable {
+                HapticUtils.performButtonHaptic(currentView)
+                onClick()
+            }
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
