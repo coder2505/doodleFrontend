@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -62,6 +63,7 @@ import com.example.doodlefrontend.views.HomeScreen.HomeScreen
 import com.example.doodlefrontend.views.updatetext.BackgroundOptionsSection
 import com.example.doodlefrontend.views.updatetext.Header
 import com.example.doodlefrontend.views.updatetext.PreviewWidget
+import com.example.doodlefrontend.views.updatetext.StickerPreviewOverlay
 import com.example.doodlefrontend.views.updatetext.StickersSection
 import com.example.doodlefrontend.views.updatetext.TextOptionsSection
 import com.example.doodlefrontend.views.updatetext.listOfColor
@@ -93,6 +95,7 @@ fun UpdateScreenTextScreen(
     val isUpdating by updateTextViewModel.isUpdating.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableStateOf(UpdateTextTab.TEXT) }
     var stickers by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
+    var previewSticker by remember { mutableStateOf<ImageBitmap?>(null) }
 
     val pickStickers = rememberLauncherForActivityResult(
         PickMultipleVisualMedia(maxItems = 3)
@@ -149,71 +152,84 @@ fun UpdateScreenTextScreen(
 
 
     DoodleFrontendTheme {
-        Scaffold(
-            snackbarHost = { androidx.compose.material3.SnackbarHost(SnackbarHostState) }
-        ) { innerPadding ->
-            Column(
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(horizontal = 8.dp)
-                    .verticalScroll(scrollState)
-            ) {
-                Header(
-                    updateTextViewModel = updateTextViewModel,
-                    textFieldState = textFieldState,
-                    color = colorSelected.collectAsState().value,
-                    font = fontSelected.collectAsState().value,
-                    size = sizeSelected.collectAsState().value,
-                    isLoading = isUpdating
-                )
-                Spacer(Modifier.height(32.dp))
-                PreviewWidget(
-                    width,
-                    fontSelected,
-                    colorSelected,
-                    sizeSelected,
-                    textFieldState
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-                UpdateTextSegmentedButton(
-                    selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it }
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Box(
+                    .blur(if (previewSticker != null) 20.dp else 0.dp),
+                snackbarHost = { androidx.compose.material3.SnackbarHost(SnackbarHostState) }
+            ) { innerPadding ->
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .border(
-                            1.dp, Color(0x66000000),
-                            RoundedCornerShape(4.dp)
-                        )
-                        .background(Color(0xfffffbec))
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(horizontal = 8.dp)
+                        .verticalScroll(scrollState)
                 ) {
-                    Column(
+                    Header(
+                        updateTextViewModel = updateTextViewModel,
+                        textFieldState = textFieldState,
+                        color = colorSelected.collectAsState().value,
+                        font = fontSelected.collectAsState().value,
+                        size = sizeSelected.collectAsState().value,
+                        isLoading = isUpdating
+                    )
+                    Spacer(Modifier.height(32.dp))
+                    PreviewWidget(
+                        width,
+                        fontSelected,
+                        colorSelected,
+                        sizeSelected,
+                        textFieldState
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    UpdateTextSegmentedButton(
+                        selectedTab = selectedTab,
+                        onTabSelected = { selectedTab = it }
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        when (selectedTab) {
-                            UpdateTextTab.TEXT -> TextOptionsSection(fontSelected, sizeSelected)
-                            UpdateTextTab.STICKERS -> StickersSection(
-                                stickers = stickers,
-                                onAddClick = {
-                                    pickStickers.launch(
-                                        PickVisualMediaRequest(PickVisualMedia.ImageOnly)
-                                    )
-                                },
-                                onRemoveClick = { index ->
-                                    stickers = stickers.filterIndexed { i, _ -> i != index }
-                                }
+                            .border(
+                                1.dp, Color(0x66000000),
+                                RoundedCornerShape(4.dp)
                             )
-                            UpdateTextTab.BACKGROUND -> BackgroundOptionsSection(colorSelected)
+                            .background(Color(0xfffffbec))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            when (selectedTab) {
+                                UpdateTextTab.TEXT -> TextOptionsSection(fontSelected, sizeSelected)
+                                UpdateTextTab.STICKERS -> StickersSection(
+                                    stickers = stickers,
+                                    onAddClick = {
+                                        pickStickers.launch(
+                                            PickVisualMediaRequest(PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    onStickerClick = { previewSticker = it },
+                                    onRemoveClick = { index ->
+                                        stickers = stickers.filterIndexed { i, _ -> i != index }
+                                    }
+                                )
+                                UpdateTextTab.BACKGROUND -> BackgroundOptionsSection(colorSelected)
+                            }
                         }
                     }
                 }
+            }
+
+            previewSticker?.let { sticker ->
+                StickerPreviewOverlay(
+                    sticker = sticker,
+                    onDismiss = { previewSticker = null }
+                )
             }
         }
     }
