@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -17,11 +16,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.notcursiveFont
-import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
 fun BackgroundOptionsSection(
-    colorSelected: MutableStateFlow<Color>
+    selectedColorHex: String,
+    onColorSelected: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -33,7 +32,10 @@ fun BackgroundOptionsSection(
                 color = Color.Black
             )
         )
-        BackgroundColorRow(colorSelected)
+        BackgroundColorRow(
+            selectedColorHex = selectedColorHex,
+            onColorSelected = onColorSelected
+        )
     }
 }
 
@@ -41,9 +43,11 @@ fun BackgroundOptionsSection(
 @Composable
 fun BackgroundOptionsSectionPreview() {
     DoodleFrontendTheme {
-        val colorSelected = remember { MutableStateFlow(listOfColor[0].colorOption) }
         Box(modifier = Modifier.background(Color(0xfffffbec)).padding(8.dp)) {
-            BackgroundOptionsSection(colorSelected = colorSelected)
+            BackgroundOptionsSection(
+                selectedColorHex = "#FFFFFF",
+                onColorSelected = {}
+            )
         }
     }
 }

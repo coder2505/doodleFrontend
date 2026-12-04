@@ -1,0 +1,174 @@
+package com.example.doodlefrontend.renderer
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withSave
+import com.example.doodlefrontend.model.CanvasElement
+import com.example.doodlefrontend.model.DoodleFont
+import com.example.doodlefrontend.model.ElementType
+import com.example.doodlefrontend.model.StickerPayload
+import com.example.doodlefrontend.model.TextPayload
+import com.example.doodlefrontend.utils.DoodleColorUtils
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.util.EnumMap
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+/**
+ * Standalone offscreen Android [Canvas] renderer for [CanvasElement] scenes.
+ * Produces transparent `ARGB_8888` bitmaps clamped to `[64..512]` pixels per side so
+ * future Glance `RemoteViews` payloads stay within Android Binder memory limits.
+ */
+@Singleton
+class DoodleSceneRenderer @Inject constructor(
+    @param:ApplicationContext private val context: Context
+) {
+    private val typefaceCache = EnumMap<DoodleFont, Typeface>(DoodleFont::class.java)
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    fun renderToBitmap(elements: List<CanvasElement>, sidePx: Int): Bitmap {
+        val safeSide = sidePx.coerceIn(MIN_SIDE_PX, MAX_SIDE_PX)
+        val bitmap = createBitmap(safeSide, safeSide, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        elements.forEach { element ->
+            canvas.withSave {
+                canvas.translate(element.transform.x * safeSide, element.transform.y * safeSide)
+                canvas.rotate(element.transform.rotationDeg)
+                canvas.scale(element.transform.scale, element.transform.scale)
+
+                when (element.type) {
+                    ElementType.TEXT -> element.text?.let { drawText(canvas, it, safeSide) }
+                    ElementType.STICKER -> element.sticker?.let {
+                        drawSticker(canvas, it, safeSide, element.transform.scale)
+                    }
+                    ElementType.UNKNOWN -> Unit
+                }
+            }
+        }
+        return bitmap
+    }
+
+    private fun drawText(canvas: Canvas, text: TextPayload, sidePx: Int) {
+        if (text.content.isBlank()) return
+
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            typeface = getTypeface(text.font)
+            color = DoodleColorUtils.parseColor(text.colorHex, Color.Black).toArgb()
+            textSize = (text.sizeFraction * sidePx).coerceAtLeast(1f)
+        }
+
+        val maxWidthPx = (text.maxWidthFraction * sidePx).roundToInt().coerceAtLeast(1)
+        val align = when (text.alignment.uppercase()) {
+            "LEFT", "START" -> Layout.Alignment.ALIGN_NORMAL
+            "RIGHT", "END" -> Layout.Alignment.ALIGN_OPPOSITE
+            else -> Layout.Alignment.ALIGN_CENTER
+        }
+
+        var layout = StaticLayout.Builder
+            .obtain(text.content, 0, text.content.length, paint, maxWidthPx)
+            .setAlignment(align)
+            .setIncludePad(false)
+            .build()
+
+        // Match shrink-wrapped Box centering for non-centered alignments when text is narrower than maxWidthPx.
+        if (align != Layout.Alignment.ALIGN_CENTER && layout.lineCount > 0) {
+            val widestLine = (0 until layout.lineCount).maxOf { layout.getLineWidth(it) }
+            val tightWidth = ceil(widestLine).toInt().coerceIn(1, maxWidthPx)
+            if (tightWidth < layout.width) {
+                layout = StaticLayout.Builder
+                    .obtain(text.content, 0, text.content.length, paint, tightWidth)
+                    .setAlignment(align)
+                    .setIncludePad(false)
+                    .build()
+            }
+        }
+
+        canvas.withSave {
+            canvas.translate(-layout.width / 2f, -layout.height / 2f)
+            layout.draw(canvas)
+        }
+    }
+
+    private fun drawSticker(
+        canvas: Canvas,
+        sticker: StickerPayload,
+        sidePx: Int,
+        elementScale: Float
+    ) {
+        if (!StickerAssetStore.SAFE_ASSET_ID_REGEX.matches(sticker.assetId)) return
+        val file = File(File(context.filesDir, StickerAssetStore.ASSETS_DIR_NAME), "${sticker.assetId}.webp")
+        if (!file.exists()) return
+
+        val baseWidth = sticker.baseWidthFraction * sidePx
+        val safeAspect = sticker.aspectRatio.takeIf { it.isFinite() && it > 0.05f } ?: 1f
+        val baseHeight = baseWidth / safeAspect
+
+        val targetDecodeWidth = (baseWidth * elementScale.coerceAtLeast(0.1f)).roundToInt().coerceAtLeast(1)
+        val targetDecodeHeight = (baseHeight * elementScale.coerceAtLeast(0.1f)).roundToInt().coerceAtLeast(1)
+
+        val decoded = decodeDownsampledBitmap(file, targetDecodeWidth, targetDecodeHeight) ?: return
+        try {
+            val halfW = baseWidth / 2f
+            val halfH = baseHeight / 2f
+            val dstRect = RectF(-halfW, -halfH, halfW, halfH)
+            val cornerRadius = sticker.cornerRadiusFraction * baseWidth
+            val clipPath = Path().apply {
+                addRoundRect(dstRect, cornerRadius, cornerRadius, Path.Direction.CW)
+            }
+
+            canvas.withSave {
+                canvas.clipPath(clipPath)
+                canvas.drawBitmap(decoded, null, dstRect, bitmapPaint)
+            }
+        } finally {
+            decoded.recycle()
+        }
+    }
+
+    private fun decodeDownsampledBitmap(file: File, reqWidth: Int, reqHeight: Int): Bitmap? {
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, boundsOpts)
+        if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) return null
+
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = StickerAssetStore.calculateInSampleSize(
+                boundsOpts.outWidth,
+                boundsOpts.outHeight,
+                reqWidth,
+                reqHeight
+            )
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+    }
+
+    private fun getTypeface(font: DoodleFont): Typeface {
+        typefaceCache[font]?.let { return it }
+        val loaded = runCatching { ResourcesCompat.getFont(context, font.fontRes) }.getOrNull()
+            ?: Typeface.DEFAULT
+        typefaceCache[font] = loaded
+        return loaded
+    }
+
+    companion object {
+        const val MIN_SIDE_PX = 64
+        const val MAX_SIDE_PX = 512
+    }
+}

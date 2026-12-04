@@ -1,13 +1,11 @@
 package com.example.doodlefrontend.views.updatetext
 
-import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -16,27 +14,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.doodlefrontend.model.DoodleFont
+import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.notcursiveFont
-import com.example.doodlefrontend.utils.HapticUtils
-import com.example.doodlefrontend.viewmodels.UpdateTextViewModel
 
 @Composable
 fun Header(
-    updateTextViewModel: UpdateTextViewModel,
-    textFieldState: TextFieldState,
-    color: Color,
-    font: DoodleFont,
-    size: String,
     isLoading: Boolean = false
 ) {
-    val currentView = LocalView.current
-
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -50,19 +38,13 @@ fun Header(
         )
         Button(
             onClick = {
-                HapticUtils.performSubmitHaptic(currentView)
-                Log.d("onclick", "Header: ${font.name}")
-                updateTextViewModel.update(
-                    payload = textFieldState.text.toString(),
-                    color = color.toArgb().toString(),
-                    font = font.name,
-                    size = size
-                )
+                // TODO: Re-enable saving once Room/backend multi-element CanvasElement cutover lands.
             },
-            enabled = !isLoading,
+            enabled = false,
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.Black,
-                disabledContainerColor = Color.DarkGray
+                disabledContainerColor = Color.DarkGray.copy(alpha = 0.45f),
+                disabledContentColor = Color.White.copy(alpha = 0.7f)
             )
         ) {
             if (isLoading) {
@@ -77,5 +59,13 @@ fun Header(
                 Text("Done", style = TextStyle(color = Color.White))
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun HeaderPreview() {
+    DoodleFrontendTheme {
+        Header()
     }
 }
