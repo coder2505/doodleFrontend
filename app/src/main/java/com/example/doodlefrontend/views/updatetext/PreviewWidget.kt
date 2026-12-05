@@ -5,7 +5,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -14,7 +13,6 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,7 +41,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -64,6 +61,7 @@ import com.example.doodlefrontend.model.TextPayload
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.utils.DoodleColorUtils
 import com.example.doodlefrontend.utils.HapticUtils
+import com.example.doodlefrontend.views.updatetext.frames.FramedStickerBox
 
 @Composable
 fun PreviewWidget(
@@ -177,7 +175,7 @@ fun PreviewWidget(
         if (canvasSizePx > 0) {
             uiState.elements.forEach { element ->
                 key(element.id) {
-                    if (element.id != uiState.editingTextId) {
+                    if (element.id != uiState.editingTextId && element.id != uiState.editingStickerId) {
                         CanvasElementView(
                             element = element,
                             canvasSizePx = canvasSizePx,
@@ -306,10 +304,7 @@ private fun CanvasStickerElement(
     loadStickerBitmap: suspend (String) -> ImageBitmap?
 ) {
     val density = LocalDensity.current
-    val widthPx = sticker.baseWidthFraction * canvasSizePx
-    val safeAspect = sticker.aspectRatio.takeIf { it.isFinite() && it > 0.05f } ?: 1f
-    val heightPx = widthPx / safeAspect
-    val cornerPx = sticker.cornerRadiusFraction * widthPx
+    val frameSidePx = sticker.baseWidthFraction * canvasSizePx
 
     val bitmap by produceState<ImageBitmap?>(
         initialValue = getCachedStickerBitmap(sticker.assetId),
@@ -320,23 +315,19 @@ private fun CanvasStickerElement(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .size(
-                width = with(density) { widthPx.toDp() },
-                height = with(density) { heightPx.toDp() }
-            )
-            .clip(RoundedCornerShape(with(density) { cornerPx.toDp() }))
-    ) {
-        bitmap?.let { loaded ->
-            Image(
-                bitmap = loaded,
-                contentDescription = "Canvas sticker",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    }
+    FramedStickerBox(
+        bitmap = bitmap,
+        contentDescription = "Canvas sticker",
+        frame = sticker.resolvedFrame(),
+        borderColorHex = sticker.resolvedBorderColorHex(),
+        aspectRatio = sticker.aspectRatio,
+        imageOffsetX = sticker.imageOffsetX,
+        imageOffsetY = sticker.imageOffsetY,
+        imageScale = sticker.resolvedImageScale(),
+        borderWidthFraction = sticker.resolvedBorderWidthFraction(),
+        cornerRadiusFraction = sticker.cornerRadiusFraction,
+        modifier = Modifier.size(with(density) { frameSidePx.toDp() })
+    )
 }
 
 /**

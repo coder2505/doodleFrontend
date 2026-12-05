@@ -32,19 +32,70 @@ data class TextPayload(
     val alignment: String = "CENTER"
 )
 
+enum class StickerFrame(val displayName: String) {
+    SQUARE("Square"),
+    CIRCLE("Circle"),
+    STAR("Star"),
+    WAVY_CIRCLE("Wavy")
+}
+
 data class StickerPayload(
     val assetId: String,          // Hash/UUID matching filesDir/doodle_assets/{assetId}.webp
     val remoteUrl: String? = null,// Reserved for future sync
     val aspectRatio: Float,       // width / height
     val baseWidthFraction: Float = 0.45f,
-    val cornerRadiusFraction: Float = 0.08f
-)
+    val cornerRadiusFraction: Float = 0.08f,
+    val frame: StickerFrame = StickerFrame.SQUARE,
+    val borderColorHex: String = DEFAULT_BORDER_COLOR,
+    val borderWidthFraction: Float = DEFAULT_BORDER_WIDTH_FRACTION,
+    val imageOffsetX: Float = 0f,
+    val imageOffsetY: Float = 0f,
+    val imageScale: Float = 1f
+) {
+    @Suppress("USELESS_ELVIS")
+    fun resolvedFrame(): StickerFrame = frame ?: StickerFrame.SQUARE
+
+    @Suppress("USELESS_ELVIS")
+    fun resolvedBorderColorHex(): String? = resolveStickerBorderColor(borderColorHex)
+
+    fun resolvedBorderWidthFraction(): Float =
+        borderWidthFraction.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_BORDER_WIDTH_FRACTION
+
+    fun resolvedImageScale(): Float =
+        imageScale.takeIf { it.isFinite() && it >= 1f } ?: 1f
+
+    companion object {
+        const val NO_BORDER = "NONE"
+        const val DEFAULT_BORDER_COLOR = "#000000"
+        const val DEFAULT_BORDER_WIDTH_FRACTION = 0.035f
+    }
+}
 
 data class StickerTrayItem(
     val id: String = UUID.randomUUID().toString(),
     val assetId: String,
-    val aspectRatio: Float
-)
+    val aspectRatio: Float,
+    val frame: StickerFrame = StickerFrame.SQUARE,
+    val borderColorHex: String = StickerPayload.DEFAULT_BORDER_COLOR,
+    val imageOffsetX: Float = 0f,
+    val imageOffsetY: Float = 0f,
+    val imageScale: Float = 1f
+) {
+    @Suppress("USELESS_ELVIS")
+    fun resolvedFrame(): StickerFrame = frame ?: StickerFrame.SQUARE
+
+    @Suppress("USELESS_ELVIS")
+    fun resolvedBorderColorHex(): String? = resolveStickerBorderColor(borderColorHex)
+
+    fun resolvedImageScale(): Float =
+        imageScale.takeIf { it.isFinite() && it >= 1f } ?: 1f
+}
+
+private fun resolveStickerBorderColor(raw: String?): String? {
+    if (raw == null) return StickerPayload.DEFAULT_BORDER_COLOR
+    if (raw.equals(StickerPayload.NO_BORDER, ignoreCase = true) || raw.isBlank()) return null
+    return EditorStateReducer.normalizeColorToHex(raw, fallback = StickerPayload.DEFAULT_BORDER_COLOR)
+}
 
 enum class TextSizePreset(val key: String, val sizeFraction: Float) {
     S("S", 0.06f),
@@ -65,8 +116,12 @@ data class EditorUiState(
     val backgroundColor: String = "#FFFFFF",
     val elements: List<CanvasElement> = emptyList(),
     val stickerTray: List<StickerTrayItem> = emptyList(),
+    val selectedTrayStickerId: String? = null,
+    val activeStickerFrame: StickerFrame = StickerFrame.SQUARE,
+    val activeStickerBorderColorHex: String = StickerPayload.DEFAULT_BORDER_COLOR,
     val activeElementId: String? = null,
-    val editingTextId: String? = null
+    val editingTextId: String? = null,
+    val editingStickerId: String? = null
 )
 
 
@@ -136,10 +191,10 @@ object EditorStateReducer {
             ?: return state.copy(activeElementId = null)
 
         if (isCleanTap) {
-            return if (active.type == ElementType.TEXT) {
-                state.copy(activeElementId = null, editingTextId = activeId)
-            } else {
-                state.copy(activeElementId = null)
+            return when (active.type) {
+                ElementType.TEXT -> state.copy(activeElementId = null, editingTextId = activeId)
+                ElementType.STICKER -> state.copy(activeElementId = null, editingStickerId = activeId)
+                ElementType.UNKNOWN -> state.copy(activeElementId = null)
             }
         }
 
@@ -212,12 +267,108 @@ object EditorStateReducer {
         aspectRatio: Float
     ): EditorUiState {
         if (!canAddStickerToTray(state)) return state
-        val item = StickerTrayItem(assetId = assetId, aspectRatio = aspectRatio)
-        return state.copy(stickerTray = state.stickerTray + item)
+        val item = StickerTrayItem(
+            assetId = assetId,
+            aspectRatio = aspectRatio,
+            frame = state.activeStickerFrame,
+            borderColorHex = state.activeStickerBorderColorHex
+        )
+        return state.copy(
+            stickerTray = state.stickerTray + item,
+            selectedTrayStickerId = item.id
+        )
     }
 
-    fun removeStickerFromTray(state: EditorUiState, trayItemId: String): EditorUiState =
-        state.copy(stickerTray = state.stickerTray.filterNot { it.id == trayItemId })
+    fun selectTraySticker(state: EditorUiState, trayItemId: String): EditorUiState {
+        val target = state.stickerTray.firstOrNull { it.id == trayItemId } ?: return state
+        return state.copy(
+            selectedTrayStickerId = target.id,
+            activeStickerFrame = target.resolvedFrame(),
+            activeStickerBorderColorHex = target.borderColorHex
+        )
+    }
+
+    fun updateTraySticker(
+        state: EditorUiState,
+        targetTrayItemId: String? = null,
+        transform: (StickerTrayItem) -> StickerTrayItem
+    ): EditorUiState {
+        val resolvedTargetId = targetTrayItemId?.takeIf { id -> state.stickerTray.any { it.id == id } }
+            ?: state.selectedTrayStickerId?.takeIf { id -> state.stickerTray.any { it.id == id } }
+            ?: state.stickerTray.lastOrNull()?.id
+            ?: return state
+
+        var nextFrame = state.activeStickerFrame
+        var nextBorder = state.activeStickerBorderColorHex
+        val updatedTray = state.stickerTray.map { item ->
+            if (item.id != resolvedTargetId) {
+                item
+            } else {
+                transform(item).also { updated ->
+                    nextFrame = updated.resolvedFrame()
+                    nextBorder = updated.borderColorHex
+                }
+            }
+        }
+        return state.copy(
+            stickerTray = updatedTray,
+            selectedTrayStickerId = resolvedTargetId,
+            activeStickerFrame = nextFrame,
+            activeStickerBorderColorHex = nextBorder
+        )
+    }
+
+    fun setActiveStickerStyle(
+        state: EditorUiState,
+        frame: StickerFrame? = null,
+        borderColorHex: String? = null
+    ): EditorUiState {
+        val nextFrame = frame ?: state.activeStickerFrame
+        val nextBorder = borderColorHex ?: state.activeStickerBorderColorHex
+        val updated = state.copy(
+            activeStickerFrame = nextFrame,
+            activeStickerBorderColorHex = nextBorder
+        )
+        return updateTraySticker(updated) { item ->
+            item.copy(frame = nextFrame, borderColorHex = nextBorder)
+        }
+    }
+
+    fun removeStickerFromTray(state: EditorUiState, trayItemId: String): EditorUiState {
+        val remaining = state.stickerTray.filterNot { it.id == trayItemId }
+        val nextSelectedId = if (state.selectedTrayStickerId == trayItemId ||
+            remaining.none { it.id == state.selectedTrayStickerId }
+        ) {
+            remaining.lastOrNull()?.id
+        } else {
+            state.selectedTrayStickerId
+        }
+        val selectedItem = remaining.firstOrNull { it.id == nextSelectedId }
+        return state.copy(
+            stickerTray = remaining,
+            selectedTrayStickerId = nextSelectedId,
+            activeStickerFrame = selectedItem?.resolvedFrame() ?: state.activeStickerFrame,
+            activeStickerBorderColorHex = selectedItem?.borderColorHex ?: state.activeStickerBorderColorHex
+        )
+    }
+
+    fun updateEditingSticker(
+        state: EditorUiState,
+        transform: (StickerPayload) -> StickerPayload
+    ): EditorUiState {
+        val editingId = state.editingStickerId ?: return state
+        val updated = state.elements.map { element ->
+            if (element.id == editingId && element.sticker != null) {
+                element.copy(sticker = transform(element.sticker))
+            } else {
+                element
+            }
+        }
+        return state.copy(elements = updated)
+    }
+
+    fun finishEditingSticker(state: EditorUiState): EditorUiState =
+        state.copy(editingStickerId = null)
 
     fun canAddSticker(state: EditorUiState): Boolean =
         state.elements.count { it.type == ElementType.STICKER } < MAX_STICKERS
@@ -247,7 +398,8 @@ object EditorStateReducer {
         state.copy(
             elements = state.elements.filterNot { it.id == id },
             activeElementId = state.activeElementId?.takeUnless { it == id },
-            editingTextId = state.editingTextId?.takeUnless { it == id }
+            editingTextId = state.editingTextId?.takeUnless { it == id },
+            editingStickerId = state.editingStickerId?.takeUnless { it == id }
         )
 
     fun bringToFront(state: EditorUiState, id: String): EditorUiState {

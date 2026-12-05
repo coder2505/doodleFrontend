@@ -10,6 +10,7 @@ import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.model.EditorStateReducer
 import com.example.doodlefrontend.model.EditorUiState
 import com.example.doodlefrontend.model.ElementType
+import com.example.doodlefrontend.model.StickerFrame
 import com.example.doodlefrontend.model.StickerPayload
 import com.example.doodlefrontend.model.StickerTrayItem
 import com.example.doodlefrontend.model.TextSizePreset
@@ -172,6 +173,61 @@ class UpdateTextViewModel @Inject constructor(
         _editorState.update { EditorStateReducer.removeStickerFromTray(it, trayItemId) }
     }
 
+    fun selectTraySticker(trayItemId: String) {
+        _editorState.update { EditorStateReducer.selectTraySticker(it, trayItemId) }
+    }
+
+    fun updateTrayStickerFrame(frame: StickerFrame, trayItemId: String? = null) {
+        hasLocalEdits = true
+        _editorState.update { state ->
+            if (trayItemId != null) {
+                EditorStateReducer.updateTraySticker(state, trayItemId) { it.copy(frame = frame) }
+            } else {
+                EditorStateReducer.setActiveStickerStyle(state, frame = frame)
+            }
+        }
+    }
+
+    fun updateTrayStickerBorderColor(colorHex: String, trayItemId: String? = null) {
+        hasLocalEdits = true
+        val normalized = if (colorHex == StickerPayload.NO_BORDER) {
+            StickerPayload.NO_BORDER
+        } else {
+            EditorStateReducer.normalizeColorToHex(colorHex, fallback = StickerPayload.DEFAULT_BORDER_COLOR)
+        }
+        _editorState.update { state ->
+            if (trayItemId != null) {
+                EditorStateReducer.updateTraySticker(state, trayItemId) { it.copy(borderColorHex = normalized) }
+            } else {
+                EditorStateReducer.setActiveStickerStyle(state, borderColorHex = normalized)
+            }
+        }
+    }
+
+    fun updateTrayStickerCrop(trayItemId: String, offsetX: Float, offsetY: Float, scale: Float) {
+        hasLocalEdits = true
+        _editorState.update { state ->
+            EditorStateReducer.updateTraySticker(state, trayItemId) {
+                it.copy(imageOffsetX = offsetX, imageOffsetY = offsetY, imageScale = scale)
+            }
+        }
+    }
+
+    fun updateEditingSticker(transform: (StickerPayload) -> StickerPayload) {
+        hasLocalEdits = true
+        _editorState.update { EditorStateReducer.updateEditingSticker(it, transform) }
+    }
+
+    fun finishEditingSticker() {
+        _editorState.update { EditorStateReducer.finishEditingSticker(it) }
+    }
+
+    fun deleteEditingSticker() {
+        val editingId = _editorState.value.editingStickerId ?: return
+        hasLocalEdits = true
+        _editorState.update { EditorStateReducer.removeElement(it, editingId) }
+    }
+
     fun dropStickerOnCanvas(trayItem: StickerTrayItem, xNorm: Float, yNorm: Float) {
         if (!EditorStateReducer.canAddSticker(_editorState.value)) {
             sharedFlowUpdateName.tryEmit(
@@ -185,7 +241,12 @@ class UpdateTextViewModel @Inject constructor(
                 state = state,
                 sticker = StickerPayload(
                     assetId = trayItem.assetId,
-                    aspectRatio = trayItem.aspectRatio
+                    aspectRatio = trayItem.aspectRatio,
+                    frame = trayItem.resolvedFrame(),
+                    borderColorHex = trayItem.borderColorHex,
+                    imageOffsetX = trayItem.imageOffsetX,
+                    imageOffsetY = trayItem.imageOffsetY,
+                    imageScale = trayItem.resolvedImageScale()
                 ),
                 xNorm = xNorm,
                 yNorm = yNorm

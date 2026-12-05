@@ -90,6 +90,13 @@ fun UpdateScreenTextScreen(
                 pickSticker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
             },
             onRemoveTraySticker = updateTextViewModel::removeTraySticker,
+            onSelectTraySticker = updateTextViewModel::selectTraySticker,
+            onTrayStickerFrameSelected = updateTextViewModel::updateTrayStickerFrame,
+            onTrayStickerBorderColorSelected = updateTextViewModel::updateTrayStickerBorderColor,
+            onTrayStickerCropChanged = updateTextViewModel::updateTrayStickerCrop,
+            onUpdateEditingSticker = updateTextViewModel::updateEditingSticker,
+            onFinishEditingSticker = updateTextViewModel::finishEditingSticker,
+            onDeleteEditingSticker = updateTextViewModel::deleteEditingSticker,
             onDropStickerOnCanvas = updateTextViewModel::dropStickerOnCanvas,
             onBackgroundColorSelected = updateTextViewModel::setBackgroundColor,
             getCachedStickerBitmap = updateTextViewModel::getCachedStickerBitmap,

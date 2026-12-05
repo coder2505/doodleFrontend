@@ -36,17 +36,16 @@ fun UpdateTextSegmentedButton(
     onTabSelected: (UpdateTextTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val visibleTabs = listOf(UpdateTextTab.TEXT, UpdateTextTab.BACKGROUND)
     SingleChoiceSegmentedButtonRow(
         modifier = modifier.fillMaxWidth()
     ) {
-        visibleTabs.forEachIndexed { index, tab ->
+        UpdateTextTab.entries.forEachIndexed { index, tab ->
             SegmentedButton(
                 selected = selectedTab == tab,
                 onClick = { onTabSelected(tab) },
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
-                    count = visibleTabs.size
+                    count = UpdateTextTab.entries.size
                 ),
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = yellow,

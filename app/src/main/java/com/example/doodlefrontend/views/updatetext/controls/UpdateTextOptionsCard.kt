@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.dp
 import com.example.doodlefrontend.model.CanvasElement
+import com.example.doodlefrontend.model.StickerFrame
 import com.example.doodlefrontend.model.StickerTrayItem
 import com.example.doodlefrontend.views.updatetext.BackgroundOptionsSection
 import com.example.doodlefrontend.views.updatetext.StickersSection
@@ -25,13 +26,19 @@ fun UpdateTextOptionsCard(
     selectedTab: UpdateTextTab,
     textElements: List<CanvasElement>,
     stickerTray: List<StickerTrayItem>,
+    selectedTrayStickerId: String?,
+    activeStickerFrame: StickerFrame,
+    activeStickerBorderColorHex: String?,
     backgroundColorHex: String,
     isImportingSticker: Boolean,
     onAddTextClick: () -> Unit,
     onEditTextClick: (String) -> Unit,
     onAddStickerClick: () -> Unit,
-    onStickerPreviewClick: (ImageBitmap) -> Unit,
+    onSelectTraySticker: (String) -> Unit,
+    onStickerPreviewClick: (StickerTrayItem) -> Unit,
     onRemoveTraySticker: (String) -> Unit,
+    onTrayStickerFrameSelected: (StickerFrame) -> Unit,
+    onTrayStickerBorderColorSelected: (String) -> Unit,
     onStartStickerDrag: (StickerTrayItem, Offset) -> Unit,
     onUpdateStickerDrag: (Offset) -> Unit,
     onEndStickerDrag: (Offset) -> Unit,
@@ -62,10 +69,16 @@ fun UpdateTextOptionsCard(
 
                 UpdateTextTab.STICKERS -> StickersSection(
                     stickers = stickerTray,
+                    selectedTrayStickerId = selectedTrayStickerId,
+                    activeFrame = activeStickerFrame,
+                    activeBorderColorHex = activeStickerBorderColorHex,
                     isImporting = isImportingSticker,
                     onAddClick = onAddStickerClick,
+                    onSelectTraySticker = onSelectTraySticker,
                     onStickerPreviewClick = onStickerPreviewClick,
                     onRemoveClick = onRemoveTraySticker,
+                    onFrameSelected = onTrayStickerFrameSelected,
+                    onBorderColorSelected = onTrayStickerBorderColorSelected,
                     onStartStickerDrag = onStartStickerDrag,
                     onUpdateStickerDrag = onUpdateStickerDrag,
                     onEndStickerDrag = onEndStickerDrag,

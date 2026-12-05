@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
@@ -22,6 +21,10 @@ import com.example.doodlefrontend.model.ElementType
 import com.example.doodlefrontend.model.StickerPayload
 import com.example.doodlefrontend.model.TextPayload
 import com.example.doodlefrontend.utils.DoodleColorUtils
+import com.example.doodlefrontend.views.updatetext.frames.buildFramePath
+import com.example.doodlefrontend.views.updatetext.frames.clampStickerImageTransform
+import com.example.doodlefrontend.views.updatetext.frames.drawStickerFrameBorder
+import com.example.doodlefrontend.views.updatetext.frames.frameClipBounds
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.EnumMap
@@ -116,27 +119,45 @@ class DoodleSceneRenderer @Inject constructor(
         val file = File(File(context.filesDir, StickerAssetStore.ASSETS_DIR_NAME), "${sticker.assetId}.webp")
         if (!file.exists()) return
 
-        val baseWidth = sticker.baseWidthFraction * sidePx
-        val safeAspect = sticker.aspectRatio.takeIf { it.isFinite() && it > 0.05f } ?: 1f
-        val baseHeight = baseWidth / safeAspect
+        val frameSide = sticker.baseWidthFraction * sidePx
+        val imageTransform = clampStickerImageTransform(
+            aspectRatio = sticker.aspectRatio,
+            offsetX = sticker.imageOffsetX,
+            offsetY = sticker.imageOffsetY,
+            scale = sticker.resolvedImageScale()
+        )
+        val targetDecodeSize = (frameSide * elementScale.coerceAtLeast(0.1f) * imageTransform.scale)
+            .roundToInt()
+            .coerceAtLeast(1)
 
-        val targetDecodeWidth = (baseWidth * elementScale.coerceAtLeast(0.1f)).roundToInt().coerceAtLeast(1)
-        val targetDecodeHeight = (baseHeight * elementScale.coerceAtLeast(0.1f)).roundToInt().coerceAtLeast(1)
-
-        val decoded = decodeDownsampledBitmap(file, targetDecodeWidth, targetDecodeHeight) ?: return
+        val decoded = decodeDownsampledBitmap(file, targetDecodeSize, targetDecodeSize) ?: return
         try {
-            val halfW = baseWidth / 2f
-            val halfH = baseHeight / 2f
-            val dstRect = RectF(-halfW, -halfH, halfW, halfH)
-            val cornerRadius = sticker.cornerRadiusFraction * baseWidth
-            val clipPath = Path().apply {
-                addRoundRect(dstRect, cornerRadius, cornerRadius, Path.Direction.CW)
-            }
+            val halfSide = frameSide / 2f
+            val dstRect = RectF(-halfSide, -halfSide, halfSide, halfSide)
+            val imgHalfW = halfSide * imageTransform.baseScaleX * imageTransform.scale
+            val imgHalfH = halfSide * imageTransform.baseScaleY * imageTransform.scale
+            val cx = imageTransform.offsetX * frameSide
+            val cy = imageTransform.offsetY * frameSide
+            val imageRect = RectF(cx - imgHalfW, cy - imgHalfH, cx + imgHalfW, cy + imgHalfH)
+
+            val frame = sticker.resolvedFrame()
+            val borderColorHex = sticker.resolvedBorderColorHex()
+            val borderWidthFraction = sticker.resolvedBorderWidthFraction()
+            val clipBounds = frameClipBounds(dstRect, borderColorHex, borderWidthFraction)
+            val clipPath = buildFramePath(frame, clipBounds, sticker.cornerRadiusFraction)
 
             canvas.withSave {
                 canvas.clipPath(clipPath)
-                canvas.drawBitmap(decoded, null, dstRect, bitmapPaint)
+                canvas.drawBitmap(decoded, null, imageRect, bitmapPaint)
             }
+            drawStickerFrameBorder(
+                canvas = canvas,
+                bounds = dstRect,
+                frame = frame,
+                borderColorHex = borderColorHex,
+                borderWidthFraction = borderWidthFraction,
+                cornerRadiusFraction = sticker.cornerRadiusFraction
+            )
         } finally {
             decoded.recycle()
         }
