@@ -1,11 +1,13 @@
 package com.example.doodlefrontend.views
 
+import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,6 +40,15 @@ fun UpdateScreenTextScreen(
         }
     }
 
+    DisposableEffect(Unit) {
+        onDispose {
+            val isChangingConfig = (context as? Activity)?.isChangingConfigurations == true
+            if (!isChangingConfig) {
+                updateTextViewModel.discardUnsavedEdits()
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         updateTextViewModel.sharedFlowUpdateName.collect { events ->
             when (events) {
@@ -64,6 +75,7 @@ fun UpdateScreenTextScreen(
 
     val actions = remember(updateTextViewModel, pickSticker) {
         UpdateTextEditorActions(
+            onDoneClick = updateTextViewModel::saveScene,
             onElementPointerDown = updateTextViewModel::setActiveElement,
             onTransformActive = updateTextViewModel::transformActive,
             onGestureEnd = updateTextViewModel::finishGesture,

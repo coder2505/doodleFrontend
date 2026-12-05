@@ -2,7 +2,10 @@ package com.example.doodlefrontend.repository
 
 import android.content.Context
 import android.util.Log
-import com.example.doodlefrontend.model.DoodleFont
+import com.example.doodlefrontend.configurations.RoomConverters
+import com.example.doodlefrontend.model.CanvasElement
+import com.example.doodlefrontend.model.EditorStateReducer
+import com.example.doodlefrontend.model.ElementType
 import com.example.doodlefrontend.model.UserRoomEntity
 import com.example.doodlefrontend.services.WidgetUpdater
 import com.example.doodlefrontend.utils.DoodleColorUtils
@@ -37,10 +40,8 @@ class RoomRepository @Inject constructor(
         ) ?: UserRoomEntity(
             roomCode = roomCode,
             roomName = roomName,
-            text = "",
-            color = DoodleColorUtils.DEFAULT_COLOR,
-            font = DoodleFont.DEFAULT,
-            size = DoodleColorUtils.DEFAULT_SIZE,
+            backgroundColor = DoodleColorUtils.DEFAULT_COLOR,
+            elements = emptyList(),
             isActiveRoom = false
         )
         daoRoom.upsertRoom(room)
@@ -51,79 +52,91 @@ class RoomRepository @Inject constructor(
         daoRoom.getRoomByCode(roomCode)?.let { syncWidget(it) }
     }
 
-    suspend fun updateActiveRoomContent(
-        text: String,
-        color: String,
-        font: DoodleFont,
-        size: String
-    ) {
-        val active = daoRoom.getActiveRoom() ?: return
-        daoRoom.updateRoomContent(active.roomCode, text, color, font, size)
-        syncWidget(active.copy(text = text, color = color, font = font, size = size))
+    suspend fun updateActiveRoomScene(
+        backgroundColor: String,
+        elements: List<CanvasElement>
+    ): Boolean {
+        val active = daoRoom.getActiveRoom() ?: return false
+        val normalizedBg = EditorStateReducer.normalizeColorToHex(
+            backgroundColor,
+            fallback = active.backgroundColor
+        )
+        val textOnlyElements = elements.filter { it.type == ElementType.TEXT && it.text != null }
+        daoRoom.updateRoomScene(active.roomCode, normalizedBg, textOnlyElements)
+        syncWidget(
+            active.copy(
+                backgroundColor = normalizedBg,
+                elements = textOnlyElements
+            )
+        )
+        return true
     }
 
-    suspend fun applyFcmUpdate(
-        roomCode: Long?,
-        text: String,
-        rawColor: String?,
-        rawFont: String?,
-        rawSize: String?
-    ) {
-        val targetRoom = roomCode?.let { daoRoom.getRoomByCode(it) } ?: daoRoom.getActiveRoom()
-        val resolvedFont = DoodleFont.fromKeyOrNull(rawFont)
-            ?: targetRoom?.font
-            ?: DoodleFont.DEFAULT
-        val resolvedSize = rawSize?.takeIf { it.isNotBlank() }
-            ?: targetRoom?.size
-            ?: DoodleColorUtils.DEFAULT_SIZE
-        val resolvedColor = DoodleColorUtils.normalizeColorHex(
-            rawColor = rawColor,
-            fallback = targetRoom?.color ?: DoodleColorUtils.DEFAULT_FCM_COLOR
-        )
-
-        if (targetRoom != null) {
-            daoRoom.updateRoomContent(
-                roomCode = targetRoom.roomCode,
-                text = text,
-                color = resolvedColor,
-                font = resolvedFont,
-                size = resolvedSize
-            )
-            syncWidget(
-                targetRoom.copy(
-                    text = text,
-                    color = resolvedColor,
-                    font = resolvedFont,
-                    size = resolvedSize
-                )
-            )
-        } else if (roomCode != null) {
-            val shouldActivate = daoRoom.getActiveRoom() == null
-            val newRoom = UserRoomEntity(
-                roomCode = roomCode,
-                roomName = "Room $roomCode",
-                text = text,
-                color = resolvedColor,
-                font = resolvedFont,
-                size = resolvedSize,
-                isActiveRoom = shouldActivate
-            )
-            daoRoom.upsertRoom(newRoom)
-            if (shouldActivate) {
-                syncWidget(newRoom)
+    suspend fun syncRoomFromServer(roomCode: Long? = null): Boolean {
+        return try {
+            val targetCode = roomCode ?: daoRoom.getActiveRoom()?.roomCode ?: return true
+            val response = getWidgetTextRepo.getText(targetCode)
+            if (!response.isSuccessful) {
+                return false
             }
+            val body = response.body() ?: return true
+            val resolvedCode = body["roomCode"]?.toLongOrNull() ?: targetCode
+            val existing = daoRoom.getRoomByCode(resolvedCode)
+            val normalizedBg = EditorStateReducer.normalizeColorToHex(
+                body["backgroundColor"],
+                fallback = existing?.backgroundColor ?: DoodleColorUtils.DEFAULT_COLOR
+            )
+            val elements = RoomConverters.toElements(body["elementsJson"])
+
+            if (existing != null) {
+                daoRoom.updateRoomScene(resolvedCode, normalizedBg, elements)
+                syncWidget(existing.copy(backgroundColor = normalizedBg, elements = elements))
+            } else {
+                val shouldActivate = daoRoom.getActiveRoom() == null
+                val newRoom = UserRoomEntity(
+                    roomCode = resolvedCode,
+                    roomName = "Room $resolvedCode",
+                    backgroundColor = normalizedBg,
+                    elements = elements,
+                    isActiveRoom = shouldActivate
+                )
+                daoRoom.upsertRoom(newRoom)
+                if (shouldActivate) {
+                    syncWidget(newRoom)
+                }
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("RoomRepository", "Failed to sync room from server", e)
+            false
         }
     }
 
-    fun applyFcmUpdateBlocking(
-        roomCode: Long?,
-        text: String,
-        rawColor: String?,
-        rawFont: String?,
-        rawSize: String?
-    ) {
+    fun syncRoomFromFcmBlocking(roomCode: Long?) {
         runBlocking(Dispatchers.IO) {
-            applyFcmUpdate(roomCode, text, rawColor, rawFont, rawSize)
+            syncRoomFromServer(roomCode)
+        }
+    }
+
+    suspend fun syncAllWidgetsFromRoom(targetRoomCode: Long? = null) {
+        withContext(Dispatchers.IO) {
+            try {
+                val roomsByCode = daoRoom.getAll().associateBy { it.roomCode }
+                val activeRoom = daoRoom.getActiveRoom()
+                WidgetUpdater.refreshAll(
+                    context = context,
+                    widget = widget,
+                    roomsByCode = roomsByCode,
+                    activeRoom = activeRoom,
+                    targetRoomCode = targetRoomCode
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("RoomRepository", "Failed to refresh widgets from Room", e)
+            }
         }
     }
 
@@ -144,25 +157,22 @@ class RoomRepository @Inject constructor(
                 val resolvedName = roomMap["roomName"]?.takeIf { it.isNotBlank() }
                     ?: existing?.roomName
                     ?: ""
-                val resolvedText = roomMap["text"] ?: existing?.text ?: ""
-                val resolvedColor = roomMap["color"]?.takeIf { it.isNotBlank() }
-                    ?: existing?.color
-                    ?: DoodleColorUtils.DEFAULT_COLOR
-                val resolvedFont = DoodleFont.fromKeyOrNull(roomMap["font"])
-                    ?: existing?.font
-                    ?: DoodleFont.DEFAULT
-                val resolvedSize = roomMap["size"]?.takeIf { it.isNotBlank() }
-                    ?: existing?.size
-                    ?: DoodleColorUtils.DEFAULT_SIZE
+                val resolvedBg = EditorStateReducer.normalizeColorToHex(
+                    roomMap["backgroundColor"],
+                    fallback = existing?.backgroundColor ?: DoodleColorUtils.DEFAULT_COLOR
+                )
+                val resolvedElements = if (roomMap.containsKey("elementsJson")) {
+                    RoomConverters.toElements(roomMap["elementsJson"])
+                } else {
+                    existing?.elements ?: emptyList()
+                }
 
                 daoRoom.upsertRoom(
                     UserRoomEntity(
                         roomCode = code,
                         roomName = resolvedName,
-                        text = resolvedText,
-                        color = resolvedColor,
-                        font = resolvedFont,
-                        size = resolvedSize,
+                        backgroundColor = resolvedBg,
+                        elements = resolvedElements,
                         isActiveRoom = existing?.isActiveRoom ?: false
                     )
                 )
@@ -171,7 +181,7 @@ class RoomRepository @Inject constructor(
             if (daoRoom.getActiveRoom() == null && firstSyncedCode != null) {
                 daoRoom.setActiveRoom(firstSyncedCode)
             }
-            daoRoom.getAll().forEach { syncWidget(it) }
+            syncAllWidgetsFromRoom()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -179,39 +189,10 @@ class RoomRepository @Inject constructor(
         }
     }
 
-    suspend fun syncActiveRoomTextFromServer(): Boolean {
-        return try {
-            val active = daoRoom.getActiveRoom() ?: return true
-            val response = getWidgetTextRepo.getText(active.roomCode)
-            if (!response.isSuccessful) {
-                return false
-            }
-            val fetchedText = response.body() ?: return true
-            if (fetchedText != active.text) {
-                daoRoom.updateRoomText(active.roomCode, fetchedText)
-                syncWidget(active.copy(text = fetchedText))
-            }
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e("RoomRepository", "Failed to sync active room text", e)
-            false
-        }
-    }
-
     private suspend fun syncWidget(room: UserRoomEntity) {
         withContext(Dispatchers.IO) {
             try {
-                WidgetUpdater.update(
-                    context = context,
-                    widget = widget,
-                    payload = room.text,
-                    color = room.color,
-                    font = room.font.name,
-                    size = room.size,
-                    roomCode = room.roomCode
-                )
+                WidgetUpdater.updateForRoom(context, widget, room)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

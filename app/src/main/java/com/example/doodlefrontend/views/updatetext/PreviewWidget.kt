@@ -339,6 +339,64 @@ private fun CanvasStickerElement(
     }
 }
 
+/**
+ * Read-only square preview of a [CanvasElement] scene, shared with `HomeScreen`.
+ */
+@Composable
+fun DoodleScenePreview(
+    backgroundColorHex: String,
+    elements: List<CanvasElement>,
+    getCachedStickerBitmap: (String) -> ImageBitmap?,
+    loadStickerBitmap: suspend (String) -> ImageBitmap?,
+    modifier: Modifier = Modifier
+) {
+    var canvasSizePx by remember { mutableIntStateOf(0) }
+    val canvasShape = RoundedCornerShape(16.dp)
+    val backgroundColor = DoodleColorUtils.parseColor(backgroundColorHex, Color.White)
+
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .clip(canvasShape)
+            .background(backgroundColor, canvasShape)
+            .border(width = 2.dp, color = Color.Black, shape = canvasShape)
+            .onSizeChanged { size -> canvasSizePx = size.width },
+        contentAlignment = Alignment.Center
+    ) {
+        if (canvasSizePx > 0) {
+            elements.forEach { element ->
+                key(element.id) {
+                    Box(
+                        modifier = Modifier.graphicsLayer {
+                            translationX = (element.transform.x - 0.5f) * canvasSizePx
+                            translationY = (element.transform.y - 0.5f) * canvasSizePx
+                            scaleX = element.transform.scale
+                            scaleY = element.transform.scale
+                            rotationZ = element.transform.rotationDeg
+                        },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when (element.type) {
+                            ElementType.TEXT -> element.text?.let { textPayload ->
+                                CanvasTextElement(text = textPayload, canvasSizePx = canvasSizePx)
+                            }
+                            ElementType.STICKER -> element.sticker?.let { stickerPayload ->
+                                CanvasStickerElement(
+                                    sticker = stickerPayload,
+                                    canvasSizePx = canvasSizePx,
+                                    getCachedStickerBitmap = getCachedStickerBitmap,
+                                    loadStickerBitmap = loadStickerBitmap
+                                )
+                            }
+                            ElementType.UNKNOWN -> Unit
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 fun PreviewWidgetPreview() {

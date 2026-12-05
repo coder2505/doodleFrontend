@@ -16,7 +16,11 @@ class GetTextWorkManager @AssistedInject constructor(
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
-        val synced = roomRepository.syncActiveRoomTextFromServer()
-        return if (synced) Result.success() else Result.retry()
+        val synced = roomRepository.syncRoomFromServer()
+        if (!synced) {
+            roomRepository.syncAllWidgetsFromRoom()
+            return Result.retry()
+        }
+        return Result.success()
     }
 }

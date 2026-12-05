@@ -5,7 +5,7 @@ import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
-import com.example.doodlefrontend.model.DoodleFont
+import com.example.doodlefrontend.model.CanvasElement
 import com.example.doodlefrontend.model.UserRoomEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -46,19 +46,14 @@ interface DAO_Room {
     }
 
     @Query(
-        "UPDATE user_rooms SET text = :text, color = :color, font = :font, size = :size " +
+        "UPDATE user_rooms SET backgroundColor = :backgroundColor, elements = :elements " +
             "WHERE roomCode = :roomCode"
     )
-    suspend fun updateRoomContent(
+    suspend fun updateRoomScene(
         roomCode: Long,
-        text: String,
-        color: String,
-        font: DoodleFont,
-        size: String
+        backgroundColor: String,
+        elements: List<CanvasElement>
     ): Int
-
-    @Query("UPDATE user_rooms SET text = :text WHERE roomCode = :roomCode")
-    suspend fun updateRoomText(roomCode: Long, text: String): Int
 
     @Query("UPDATE user_rooms SET roomName = :roomName WHERE roomCode = :roomCode")
     suspend fun updateRoomName(roomCode: Long, roomName: String): Int

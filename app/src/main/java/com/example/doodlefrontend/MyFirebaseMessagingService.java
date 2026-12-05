@@ -28,32 +28,26 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         super.onMessageReceived(message);
 
         Map<String, String> data = message.getData();
-        String text = data.get("text");
-        String color = data.get("color");
-        String font = data.get("font");
-        String size = data.get("size");
+        boolean updated = Boolean.parseBoolean(data.get("updated"));
         Long roomCode = parseRoomCode(data);
 
         Log.d("hi", "onMessageReceived: " + message + " message " + data);
 
-        if (text != null) {
+        if (updated) {
             MessagingServiceEntryPoint entryPoint = EntryPoints.get(
                     getApplicationContext(),
                     MessagingServiceEntryPoint.class
             );
 
-            entryPoint.roomRepository().applyFcmUpdateBlocking(
-                    roomCode,
-                    text,
-                    color,
-                    font,
-                    size
-            );
+            entryPoint.roomRepository().syncRoomFromFcmBlocking(roomCode);
         }
     }
 
     private Long parseRoomCode(Map<String, String> data) {
         String raw = data.get("roomCode");
+        if (raw == null || raw.isBlank()) {
+            raw = data.get("roomId");
+        }
         if (raw == null || raw.isBlank()) {
             return null;
         }

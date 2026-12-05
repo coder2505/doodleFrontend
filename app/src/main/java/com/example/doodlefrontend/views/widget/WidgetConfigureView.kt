@@ -26,6 +26,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.paint
@@ -37,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.lifecycle.lifecycleScope
 import com.example.doodlefrontend.R
 import com.example.doodlefrontend.repository.DAO_Room
 import com.example.doodlefrontend.services.WidgetUpdater
@@ -44,6 +48,7 @@ import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
 import com.example.doodlefrontend.ui.theme.peach
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -79,8 +84,9 @@ class WidgetConfigureView : ComponentActivity() {
 
         setContent {
             val rooms by daoRoom.observeAll().collectAsState(initial = emptyList())
+            var isSaving by remember { mutableStateOf(false) }
 
-            Dialog(onDismissRequest = { finish() }) {
+            Dialog(onDismissRequest = { if (!isSaving) finish() }) {
 
                 Card(
                     modifier = Modifier
@@ -102,42 +108,46 @@ class WidgetConfigureView : ComponentActivity() {
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        rooms.forEach { room ->
-
-                            RoomSheetRow(
-                                badgeText = room.roomCode.toString(),
-                                labelText = room.roomName,
-                                onClick = {
-
-                                    Log.d("inside onclick", "onCreate: $room")
-
-                                    WidgetUpdater.widgetInit(
-                                        this@WidgetConfigureView,
-                                        widget,
-                                        payload = room.text,
-                                        color = room.color,
-                                        font = room.font.name,
-                                        size = room.size,
-                                        roomCode = room.roomCode,
-                                        glanceId = glanceId
-
-                                    )
-
-                                    setResult(RESULT_OK, resultValue)
-                                    finish()
-                                }
+                        if (rooms.isEmpty()) {
+                            Text(
+                                text = "No rooms found yet. Open Doodle to join or create a room.",
+                                fontFamily = notcursiveFont,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(16.dp)
                             )
-
+                        } else {
+                            rooms.forEach { room ->
+                                RoomSheetRow(
+                                    badgeText = room.roomCode.toString(),
+                                    labelText = room.roomName,
+                                    onClick = {
+                                        if (isSaving) return@RoomSheetRow
+                                        isSaving = true
+                                        Log.d("inside onclick", "onCreate: $room")
+                                        lifecycleScope.launch {
+                                            try {
+                                                WidgetUpdater.widgetInit(
+                                                    context = this@WidgetConfigureView,
+                                                    widget = widget,
+                                                    room = room,
+                                                    glanceId = glanceId
+                                                )
+                                                setResult(RESULT_OK, resultValue)
+                                                finish()
+                                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                                throw e
+                                            } catch (e: Exception) {
+                                                Log.e("WidgetConfigureView", "Failed to bind widget", e)
+                                                isSaving = false
+                                            }
+                                        }
+                                    }
+                                )
+                            }
                         }
-
-
                     }
-
-
                 }
-
             }
-
         }
 
     }

@@ -1,90 +1,83 @@
 package com.example.doodlefrontend.services
 
 import android.content.Context
-import android.util.Log
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import com.example.doodlefrontend.configurations.RoomConverters
+import com.example.doodlefrontend.model.UserRoomEntity
 import com.example.doodlefrontend.views.widget.Widget
-import kotlinx.coroutines.flow.asFlow
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.runBlocking
 
 object WidgetUpdater {
 
-
-    fun widgetInit(
+    suspend fun widgetInit(
         context: Context,
         widget: Widget,
-        payload: String,
-        color: String,
-        font: String,
-        size: String,
-        roomCode: Long,
+        room: UserRoomEntity,
         glanceId: GlanceId
     ) {
+        updateAppWidgetState(context, glanceId) { prefs ->
+            prefs[Widget.ROOM_ID] = room.roomCode
+            writeScene(prefs, room)
+        }
+        widget.update(context, glanceId)
+    }
 
-        runBlocking {
+    suspend fun updateForRoom(
+        context: Context,
+        widget: Widget,
+        room: UserRoomEntity
+    ) {
+        val manager = GlanceAppWidgetManager(context)
+        for (glanceId in manager.getGlanceIds(widget.javaClass)) {
+            val appPrefs = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
+            val boundRoom = appPrefs[Widget.ROOM_ID]
+            if (boundRoom == room.roomCode || (room.isActiveRoom && boundRoom == null)) {
+                updateAppWidgetState(context, glanceId) { prefs -> writeScene(prefs, room) }
+                widget.update(context, glanceId)
+            }
+        }
+    }
 
+    suspend fun refreshAll(
+        context: Context,
+        widget: Widget,
+        roomsByCode: Map<Long, UserRoomEntity>,
+        activeRoom: UserRoomEntity?,
+        targetRoomCode: Long? = null
+    ) {
+        val manager = GlanceAppWidgetManager(context)
+        for (glanceId in manager.getGlanceIds(widget.javaClass)) {
+            val appPrefs = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
+            val boundRoom = appPrefs[Widget.ROOM_ID]
+            if (targetRoomCode != null &&
+                boundRoom != targetRoomCode &&
+                !(boundRoom == null && activeRoom?.roomCode == targetRoomCode)
+            ) {
+                continue
+            }
+            val room = if (boundRoom != null) roomsByCode[boundRoom] else activeRoom
             updateAppWidgetState(context, glanceId) { prefs ->
-                prefs[Widget.ROOM_ID] = roomCode
-                prefs[Widget.KEY_PAYLOAD] = payload
-                prefs[Widget.KEY_COLOR] = color
-                prefs[Widget.KEY_FONT] = font
-                prefs[Widget.KEY_SIZE] = size
+                if (room != null) {
+                    writeScene(prefs, room)
+                } else {
+                    prefs[Widget.KEY_RENDER_VERSION] = nextRenderVersion(prefs)
+                }
             }
             widget.update(context, glanceId)
         }
-
-
     }
 
-
-    @JvmStatic
-    fun update(
-        context: Context,
-        widget: Widget,
-        payload: String,
-        color: String,
-        font: String,
-        size: String,
-        roomCode: Long
-    ) {
-        runBlocking {
-
-            val manager = GlanceAppWidgetManager(context)
-            val glanceIds = manager.getGlanceIds(widget.javaClass)
-
-            Log.d("inside", "color: $color")
-            Log.d("inside", "roomText: $payload")
-
-
-            val list = glanceIds.asFlow().filter { glanceId ->
-
-                val appPrefs = getAppWidgetState(
-                    context = context,
-                    definition = PreferencesGlanceStateDefinition,
-                    glanceId = glanceId
-                )
-
-                appPrefs[Widget.ROOM_ID] == roomCode
-
-            }.toList()
-
-            list.forEach { glanceId ->
-                updateAppWidgetState(context, glanceId) { prefs ->
-                    prefs[Widget.KEY_PAYLOAD] = payload
-                    prefs[Widget.KEY_COLOR] = color
-                    prefs[Widget.KEY_FONT] = font
-                    prefs[Widget.KEY_SIZE] = size
-                }
-                widget.update(context, glanceId)
-            }
-
-
-        }
+    private fun writeScene(prefs: MutablePreferences, room: UserRoomEntity) {
+        prefs[Widget.KEY_BACKGROUND_COLOR] = room.backgroundColor
+        prefs[Widget.KEY_ELEMENTS_JSON] = RoomConverters.fromElements(room.elements)
+        prefs[Widget.KEY_RENDER_VERSION] = nextRenderVersion(prefs)
     }
+
+    private fun nextRenderVersion(prefs: Preferences): Long =
+        maxOf(System.currentTimeMillis(), (prefs[Widget.KEY_RENDER_VERSION] ?: 0L) + 1L)
 }

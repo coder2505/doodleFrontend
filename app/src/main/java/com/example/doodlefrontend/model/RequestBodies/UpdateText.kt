@@ -1,9 +1,7 @@
 package com.example.doodlefrontend.model.RequestBodies
 
 data class UpdateText(
-    val payload: String,
-    val font: String,
-    val color: String,
-    val size: String,
+    val backgroundColor: String,
+    val elementsJson: String,
     val roomCode: Long? = null
 )

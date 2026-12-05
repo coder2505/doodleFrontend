@@ -78,26 +78,9 @@ object EditorStateReducer {
 
     fun seedFromRoom(room: UserRoomEntity?): EditorUiState {
         if (room == null) return EditorUiState()
-        val backgroundHex = normalizeColorToHex(room.color, fallback = "#FFFFFF")
-        val initialElements = if (room.text.isNotBlank()) {
-            listOf(
-                CanvasElement(
-                    type = ElementType.TEXT,
-                    transform = Transform(x = 0.5f, y = 0.5f, scale = 1.0f, rotationDeg = 0f),
-                    text = TextPayload(
-                        content = room.text,
-                        font = room.font,
-                        colorHex = "#000000",
-                        sizeFraction = TextSizePreset.fromKey(room.size).sizeFraction
-                    )
-                )
-            )
-        } else {
-            emptyList()
-        }
         return EditorUiState(
-            backgroundColor = backgroundHex,
-            elements = initialElements
+            backgroundColor = normalizeColorToHex(room.backgroundColor, fallback = "#FFFFFF"),
+            elements = room.elements.filter { it.type == ElementType.TEXT }
         )
     }
 

@@ -11,14 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -50,8 +47,6 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.doodlefrontend.R
 import com.example.doodlefrontend.Routes
-import com.example.doodlefrontend.model.DoodleFont
-import com.example.doodlefrontend.model.getFontSize
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
@@ -59,6 +54,7 @@ import com.example.doodlefrontend.utils.DoodleColorUtils
 import com.example.doodlefrontend.utils.HapticUtils
 import com.example.doodlefrontend.viewmodels.GetRoomDetailsViewModel
 import com.example.doodlefrontend.viewmodels.UpdateTextViewModel
+import com.example.doodlefrontend.views.updatetext.DoodleScenePreview
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,16 +67,14 @@ fun HomeScreen(
 ) {
 
     val activeRoom = getRoomDetails.activeRoom.collectAsState().value
-    val text = activeRoom?.text ?: ""
     val roomName = activeRoom?.roomName ?: ""
     val roomList = getRoomDetails.allRooms.collectAsState().value
-    val color = DoodleColorUtils.parseColor(activeRoom?.color ?: DoodleColorUtils.DEFAULT_COLOR)
-    val doodleFont = activeRoom?.font ?: DoodleFont.DEFAULT
-    val fontSize = getFontSize(activeRoom?.size ?: DoodleColorUtils.DEFAULT_SIZE)
+    val backgroundColorHex = activeRoom?.backgroundColor ?: DoodleColorUtils.DEFAULT_COLOR
+    val sceneElements = activeRoom?.elements.orEmpty()
     val openSheet = remember { MutableStateFlow(false) }
     val currentView = LocalView.current
 
-    Log.d("hi", "HomeScreen: ${color}")
+    Log.d("hi", "HomeScreen: $backgroundColorHex")
 
     DoodleFrontendTheme {
 
@@ -142,42 +136,19 @@ fun HomeScreen(
                     fontSize = 20.sp,
                     color = Color.Black
                 )
-                Box(
+                DoodleScenePreview(
+                    backgroundColorHex = backgroundColorHex,
+                    elements = sceneElements,
+                    getCachedStickerBitmap = updateTextViewModel::getCachedStickerBitmap,
+                    loadStickerBitmap = updateTextViewModel::loadStickerBitmap,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .fillMaxHeight(0.6f)
                         .padding(8.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(color = color)
-                        .border(
-                            2.dp,
-                            Color.Black,
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        .clickable(
-                            onClick = {
-                                HapticUtils.performPreviewTapHaptic(currentView)
-                                navController.navigate(Routes.UpdateTextScreen)
-                            }
-                        )
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = text,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = TextStyle(
-                            fontFamily = doodleFont.fontFamily,
-                            color = Color.Black,
-                            fontSize = fontSize,
-                            textAlign = TextAlign.Center
-                        ),
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = 12.sp,
-                            maxFontSize = fontSize
-                        )
-                    )
-                }
+                        .clickable {
+                            HapticUtils.performPreviewTapHaptic(currentView)
+                            navController.navigate(Routes.UpdateTextScreen)
+                        }
+                )
                 Text(
                     "User123",
                     modifier = Modifier.fillMaxWidth(),

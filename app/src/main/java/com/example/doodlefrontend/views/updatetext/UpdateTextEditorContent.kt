@@ -50,6 +50,7 @@ import com.example.doodlefrontend.views.updatetext.preview.StickerPreviewOverlay
 
 @Immutable
 data class UpdateTextEditorActions(
+    val onDoneClick: () -> Unit = {},
     val onElementPointerDown: (String) -> Unit = {},
     val onTransformActive: (dxNorm: Float, dyNorm: Float, zoom: Float, rotationDegDelta: Float) -> Unit = { _, _, _, _ -> },
     val onGestureEnd: (isCleanTap: Boolean, dropInTrash: Boolean) -> Unit = { _, _ -> },
@@ -120,7 +121,10 @@ fun UpdateTextEditorContent(
                             enabled = uiState.activeElementId == null && draggingSticker == null
                         )
                 ) {
-                    Header(isLoading = isUpdating)
+                    Header(
+                        isLoading = isUpdating,
+                        onDoneClick = actions.onDoneClick
+                    )
                     Spacer(Modifier.height(16.dp))
                     PreviewWidget(
                         uiState = uiState,

@@ -5,9 +5,11 @@ import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.doodlefrontend.configurations.RoomConverters
 import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.model.EditorStateReducer
 import com.example.doodlefrontend.model.EditorUiState
+import com.example.doodlefrontend.model.ElementType
 import com.example.doodlefrontend.model.StickerPayload
 import com.example.doodlefrontend.model.StickerTrayItem
 import com.example.doodlefrontend.model.TextSizePreset
@@ -33,7 +35,7 @@ import javax.inject.Inject
 @HiltViewModel
 class UpdateTextViewModel @Inject constructor(
     private val roomRepository: RoomRepository,
-    val updateNameRepo: UpdateNameRepo,
+    private val updateNameRepo: UpdateNameRepo,
     private val stickerAssetStore: StickerAssetStore
 ) : ViewModel() {
 
@@ -79,7 +81,7 @@ class UpdateTextViewModel @Inject constructor(
 
     fun finishGesture(isCleanTap: Boolean, dropInTrash: Boolean = false) {
         if (_editorState.value.activeElementId == null) return
-        if (!isCleanTap && dropInTrash) {
+        if (!isCleanTap) {
             hasLocalEdits = true
         }
         _editorState.update { EditorStateReducer.finishGesture(it, isCleanTap, dropInTrash) }
@@ -199,38 +201,55 @@ class UpdateTextViewModel @Inject constructor(
             stickerAssetStore.loadComposeBitmap(assetId)
         }
 
-    fun update(payload: String, color: String, font: String, size: String) {
+    fun discardUnsavedEdits() {
+        if (!hasLocalEdits) return
+        hasLocalEdits = false
+        viewModelScope.launch {
+            val room = roomRepository.getActiveRoom() ?: activeRoom.value ?: return@launch
+            seededRoomCode = room.roomCode
+            _editorState.value = EditorStateReducer.seedFromRoom(room)
+        }
+    }
+
+    fun saveScene() {
         if (_isUpdating.value) return
 
         viewModelScope.launch {
+            val cleanState = EditorStateReducer.finishEditingText(_editorState.value)
+            _editorState.value = cleanState
             val roomCode = activeRoom.value?.roomCode ?: roomRepository.getActiveRoom()?.roomCode
             if (roomCode == null) {
                 sharedFlowUpdateName.emit(HomeScreen.ShowSnackBar("No active room selected"))
                 return@launch
             }
 
+            val textElements = cleanState.elements.filter {
+                it.type == ElementType.TEXT && it.text != null
+            }
+            val normalizedBg = EditorStateReducer.normalizeColorToHex(
+                cleanState.backgroundColor,
+                fallback = "#FFFFFF"
+            )
+            val elementsJson = RoomConverters.fromElements(textElements)
+
             _isUpdating.value = true
             sharedFlowUpdateName.emit(HomeScreen.Sending)
             try {
-                val resp = updateNameRepo.uploadName(
-                    payload = payload,
-                    background = color,
-                    font = font,
-                    size = size,
+                val resp = updateNameRepo.uploadScene(
+                    backgroundColor = normalizedBg,
+                    elementsJson = elementsJson,
                     roomCode = roomCode
                 )
-
                 if (resp.isSuccessful) {
-                    roomRepository.updateActiveRoomContent(
-                        text = payload,
-                        color = color,
-                        font = DoodleFont.fromKey(font),
-                        size = size
+                    roomRepository.updateActiveRoomScene(
+                        backgroundColor = normalizedBg,
+                        elements = textElements
                     )
+                    hasLocalEdits = false
                     sharedFlowUpdateName.emit(HomeScreen.Success)
                 } else {
                     val errorBody = resp.errorBody()?.string()?.takeIf { it.isNotBlank() }
-                    Log.e("POST failed", "update: $errorBody")
+                    Log.e("POST failed", "saveScene: $errorBody")
                     sharedFlowUpdateName.emit(
                         HomeScreen.ShowSnackBar(
                             errorBody ?: "Failed to update doodle (${resp.code()})"
@@ -240,7 +259,7 @@ class UpdateTextViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("POST failed", "update exception", e)
+                Log.e("POST failed", "saveScene exception", e)
                 sharedFlowUpdateName.emit(
                     HomeScreen.ShowSnackBar(e.localizedMessage ?: "Network error while updating")
                 )

@@ -49,7 +49,7 @@ interface BackendApiService {
     @GET("/widget/getText")
     suspend fun getWidgetText(
         @Query("roomCode") roomCode: Long? = null
-    ): Response<String>
+    ): Response<Map<String, String>>
 
     @GET("/get/roomMembers")
     suspend fun getRoomMembers(

@@ -9,7 +9,7 @@ class GetWidgetTextRepo @Inject constructor(
     val retrofitInstance: RetrofitInstance
 ) {
 
-    suspend fun getText(roomCode: Long? = null): Response<String> {
+    suspend fun getText(roomCode: Long? = null): Response<Map<String, String>> {
         Log.d("from repository", "calling get widget text")
         return retrofitInstance.getInstance().getWidgetText(roomCode)
     }
