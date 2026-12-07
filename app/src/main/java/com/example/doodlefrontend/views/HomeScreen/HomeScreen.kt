@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,11 +22,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,7 +38,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -73,7 +68,8 @@ fun HomeScreen(
     val activeRoom = getRoomDetails.activeRoom.collectAsState().value
     val roomName = activeRoom?.roomName ?: ""
     val roomList = getRoomDetails.allRooms.collectAsState().value
-    val backgroundColorHex = activeRoom?.backgroundColor ?: DoodleColorUtils.DEFAULT_COLOR
+    val backgroundColorHex =
+        activeRoom?.backgroundColor ?: DoodleColorUtils.DEFAULT_COLOR
     val bitmapHash = activeRoom?.bitmapHash
     val doodleBitmap by produceState<ImageBitmap?>(
         initialValue = null,
@@ -102,30 +98,32 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
-                        modifier = Modifier.clickable(
-                            onClick = {
-                                openSheet.value = true
-                                HapticUtils.performButtonHaptic(currentView)
-                            }
-                        ).
-                            padding(horizontal = 4.dp).
-                        fillMaxWidth(0.8f),
+                        modifier = Modifier
+                            .clickable(
+                                onClick = {
+                                    openSheet.value = true
+                                    HapticUtils.performButtonHaptic(currentView)
+                                }
+                            )
+                            .padding(horizontal = 4.dp)
+                            .fillMaxWidth(0.85f),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
 
                         Text(
                             roomName,
+                            modifier = Modifier.weight(1f, fill = false),
                             fontFamily = cursiveFont,
-                            fontSize = 32.sp,
+                            fontSize = 24.sp,
                             color = Color.Black
                         )
 
-                        if(!openSheet.collectAsState().value){
+                        if (!openSheet.collectAsState().value) {
                             Image(
                                 imageVector = Icons.Default.KeyboardArrowDown,
                                 contentDescription = "down"
                             )
-                        }else {
+                        } else {
                             Image(
                                 imageVector = Icons.Default.KeyboardArrowUp,
                                 contentDescription = "down"
@@ -134,7 +132,6 @@ fun HomeScreen(
 
 
                     }
-                    Spacer(Modifier.weight(1f))
                     ProfileButton(navController)
                 }
 
@@ -148,7 +145,8 @@ fun HomeScreen(
                     color = Color.Black
                 )
                 val canvasShape = RoundedCornerShape(16.dp)
-                val backgroundColor = DoodleColorUtils.parseColor(backgroundColorHex, Color.White)
+                val backgroundColor =
+                    DoodleColorUtils.parseColor(backgroundColorHex, Color.White)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -156,7 +154,11 @@ fun HomeScreen(
                         .aspectRatio(1f)
                         .clip(canvasShape)
                         .background(backgroundColor, canvasShape)
-                        .border(width = 2.dp, color = Color.Black, shape = canvasShape)
+                        .border(
+                            width = 2.dp,
+                            color = Color.Black,
+                            shape = canvasShape
+                        )
                         .clickable {
                             HapticUtils.performPreviewTapHaptic(currentView)
                             navController.navigate(Routes.UpdateTextScreen)
@@ -184,7 +186,7 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                if(openSheet.collectAsState().value){
+                if (openSheet.collectAsState().value) {
                     ModalSheet(
                         openModalSheet = openSheet,
                         roomList = roomList,
