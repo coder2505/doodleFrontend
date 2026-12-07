@@ -9,6 +9,7 @@ data class UserRoomEntity(
     @PrimaryKey val roomCode: Long,
     val roomName: String,
     @ColumnInfo(defaultValue = "#FFFFFF") val backgroundColor: String = "#FFFFFF",
+    val bitmapHash: String? = null,
     val elements: List<CanvasElement> = emptyList(),
     val isActiveRoom: Boolean
 )

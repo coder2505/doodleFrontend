@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,26 @@ plugins {
     id("com.google.dagger.hilt.android")
     id("com.google.gms.google-services")
 }
+
+fun loadDotEnv(file: File): Map<String, String> {
+    if (!file.exists()) return emptyMap()
+    return file.readLines()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") && it.contains("=") }
+        .associate { line ->
+            val idx = line.indexOf('=')
+            val key = line.substring(0, idx).trim()
+            val value = line.substring(idx + 1).trim().removeSurrounding("\"").removeSurrounding("'")
+            key to value
+        }
+}
+
+val dotEnv = loadDotEnv(rootProject.file(".env"))
+fun envValue(key: String, default: String = ""): String =
+    dotEnv[key] ?: System.getenv(key) ?: default
+
+fun escapeBuildConfigString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {
     namespace = "com.example.doodlefrontend"
@@ -22,6 +44,12 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "SUPABASE_URL", escapeBuildConfigString(envValue("SUPABASE_URL")))
+        buildConfigField(
+            "String",
+            "SUPABASE_BUCKET_NAME",
+            escapeBuildConfigString(envValue("SUPABASE_BUCKET_NAME", "doodleStickersPublic"))
+        )
     }
 
     buildTypes {
@@ -39,6 +67,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -103,5 +132,7 @@ dependencies {
 
     implementation(libs.androidx.room3.runtime)
     ksp(libs.androidx.room3.compiler)
+
+    implementation(libs.coil.compose)
 
 }

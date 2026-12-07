@@ -39,7 +39,11 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
                     MessagingServiceEntryPoint.class
             );
 
-            entryPoint.roomRepository().syncRoomFromFcmBlocking(roomCode);
+            entryPoint.roomRepository().syncRoomFromFcmBlocking(
+                    roomCode,
+                    data.get("backgroundColor"),
+                    data.get("bitmapHash")
+            );
         }
     }
 

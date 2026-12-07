@@ -73,7 +73,13 @@ object WidgetUpdater {
     }
 
     private fun writeScene(prefs: MutablePreferences, room: UserRoomEntity) {
+        prefs[Widget.KEY_ROOM_NAME] = room.roomName
         prefs[Widget.KEY_BACKGROUND_COLOR] = room.backgroundColor
+        if (!room.bitmapHash.isNullOrBlank()) {
+            prefs[Widget.KEY_BITMAP_HASH] = room.bitmapHash
+        } else {
+            prefs.remove(Widget.KEY_BITMAP_HASH)
+        }
         prefs[Widget.KEY_ELEMENTS_JSON] = RoomConverters.fromElements(room.elements)
         prefs[Widget.KEY_RENDER_VERSION] = nextRenderVersion(prefs)
     }

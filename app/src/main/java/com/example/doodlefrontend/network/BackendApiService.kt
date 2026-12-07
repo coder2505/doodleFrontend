@@ -6,10 +6,14 @@ import com.example.doodlefrontend.model.backendResponse.CreateRoomResponse
 import com.example.doodlefrontend.model.backendResponse.CreateUserResponse
 import com.example.doodlefrontend.model.backendResponse.JoinRoomResponse
 import com.example.doodlefrontend.model.backendResponse.RefreshTokenResponse
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 import java.util.UUID
@@ -45,6 +49,14 @@ interface BackendApiService {
     suspend fun updateText(
         @Body updateText: UpdateText
     ) : Response<Unit>
+
+    @Multipart
+    @POST("/widget/doodle")
+    suspend fun updateDoodle(
+        @Part("roomCode") roomCode: RequestBody?,
+        @Part("backgroundColor") backgroundColor: RequestBody,
+        @Part image: MultipartBody.Part
+    ): Response<Map<String, String>>
 
     @GET("/widget/getText")
     suspend fun getWidgetText(

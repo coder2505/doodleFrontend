@@ -55,6 +55,16 @@ interface DAO_Room {
         elements: List<CanvasElement>
     ): Int
 
+    @Query(
+        "UPDATE user_rooms SET backgroundColor = :backgroundColor, bitmapHash = :bitmapHash " +
+            "WHERE roomCode = :roomCode"
+    )
+    suspend fun updateRoomPayload(
+        roomCode: Long,
+        backgroundColor: String,
+        bitmapHash: String?
+    ): Int
+
     @Query("UPDATE user_rooms SET roomName = :roomName WHERE roomCode = :roomCode")
     suspend fun updateRoomName(roomCode: Long, roomName: String): Int
 }

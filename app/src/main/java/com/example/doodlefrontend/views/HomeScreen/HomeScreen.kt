@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,12 +30,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -54,7 +59,6 @@ import com.example.doodlefrontend.utils.DoodleColorUtils
 import com.example.doodlefrontend.utils.HapticUtils
 import com.example.doodlefrontend.viewmodels.GetRoomDetailsViewModel
 import com.example.doodlefrontend.viewmodels.UpdateTextViewModel
-import com.example.doodlefrontend.views.updatetext.DoodleScenePreview
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,7 +74,14 @@ fun HomeScreen(
     val roomName = activeRoom?.roomName ?: ""
     val roomList = getRoomDetails.allRooms.collectAsState().value
     val backgroundColorHex = activeRoom?.backgroundColor ?: DoodleColorUtils.DEFAULT_COLOR
-    val sceneElements = activeRoom?.elements.orEmpty()
+    val bitmapHash = activeRoom?.bitmapHash
+    val doodleBitmap by produceState<ImageBitmap?>(
+        initialValue = null,
+        key1 = roomName,
+        key2 = bitmapHash
+    ) {
+        value = updateTextViewModel.loadDoodleImageBitmap(roomName, bitmapHash)
+    }
     val openSheet = remember { MutableStateFlow(false) }
     val currentView = LocalView.current
 
@@ -136,19 +147,31 @@ fun HomeScreen(
                     fontSize = 20.sp,
                     color = Color.Black
                 )
-                DoodleScenePreview(
-                    backgroundColorHex = backgroundColorHex,
-                    elements = sceneElements,
-                    getCachedStickerBitmap = updateTextViewModel::getCachedStickerBitmap,
-                    loadStickerBitmap = updateTextViewModel::loadStickerBitmap,
+                val canvasShape = RoundedCornerShape(16.dp)
+                val backgroundColor = DoodleColorUtils.parseColor(backgroundColorHex, Color.White)
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(8.dp)
+                        .aspectRatio(1f)
+                        .clip(canvasShape)
+                        .background(backgroundColor, canvasShape)
+                        .border(width = 2.dp, color = Color.Black, shape = canvasShape)
                         .clickable {
                             HapticUtils.performPreviewTapHaptic(currentView)
                             navController.navigate(Routes.UpdateTextScreen)
-                        }
-                )
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    doodleBitmap?.let { bitmap ->
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = "Current doodle",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
                 Text(
                     "User123",
                     modifier = Modifier.fillMaxWidth(),

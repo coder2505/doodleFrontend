@@ -98,10 +98,10 @@ private fun resolveStickerBorderColor(raw: String?): String? {
 }
 
 enum class TextSizePreset(val key: String, val sizeFraction: Float) {
-    S("S", 0.06f),
-    M("M", 0.10f),
-    L("L", 0.15f),
-    XL("XL", 0.22f);
+    S("S", 0.08f),
+    M("M", 0.13f),
+    L("L", 0.18f),
+    XL("XL", 0.26f);
 
     companion object {
         fun fromKey(key: String?): TextSizePreset =
@@ -135,7 +135,7 @@ object EditorStateReducer {
         if (room == null) return EditorUiState()
         return EditorUiState(
             backgroundColor = normalizeColorToHex(room.backgroundColor, fallback = "#FFFFFF"),
-            elements = room.elements.filter { it.type == ElementType.TEXT }
+            elements = emptyList()
         )
     }
 

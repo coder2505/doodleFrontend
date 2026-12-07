@@ -3,9 +3,10 @@ package com.example.doodlefrontend.viewmodels
 import android.net.Uri
 import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.doodlefrontend.configurations.RoomConverters
+import coil.ImageLoader
 import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.model.EditorStateReducer
 import com.example.doodlefrontend.model.EditorUiState
@@ -15,6 +16,8 @@ import com.example.doodlefrontend.model.StickerPayload
 import com.example.doodlefrontend.model.StickerTrayItem
 import com.example.doodlefrontend.model.TextSizePreset
 import com.example.doodlefrontend.model.UserRoomEntity
+import com.example.doodlefrontend.renderer.DoodleImageCache
+import com.example.doodlefrontend.renderer.DoodleSceneRenderer
 import com.example.doodlefrontend.renderer.StickerAssetStore
 import com.example.doodlefrontend.repository.RoomRepository
 import com.example.doodlefrontend.repository.UpdateNameRepo
@@ -37,7 +40,9 @@ import javax.inject.Inject
 class UpdateTextViewModel @Inject constructor(
     private val roomRepository: RoomRepository,
     private val updateNameRepo: UpdateNameRepo,
-    private val stickerAssetStore: StickerAssetStore
+    private val stickerAssetStore: StickerAssetStore,
+    private val doodleSceneRenderer: DoodleSceneRenderer,
+    private val doodleImageCache: DoodleImageCache
 ) : ViewModel() {
 
     val sharedFlowUpdateName = MutableSharedFlow<HomeScreen>(extraBufferCapacity = 1)
@@ -262,13 +267,29 @@ class UpdateTextViewModel @Inject constructor(
             stickerAssetStore.loadComposeBitmap(assetId)
         }
 
+    val doodleImageLoader: ImageLoader
+        get() = doodleImageCache.imageLoader
+
+    suspend fun resolveDisplayModel(roomName: String?, bitmapHash: String?): Any? =
+        doodleImageCache.resolveDisplayModel(roomName, bitmapHash)
+
+    suspend fun loadDoodleImageBitmap(roomName: String?, bitmapHash: String?): ImageBitmap? =
+        doodleImageCache.loadBitmap(roomName, bitmapHash, maxSidePx = DoodleSceneRenderer.EXPORT_SIDE_PX)?.asImageBitmap()
+
     fun discardUnsavedEdits() {
         if (!hasLocalEdits) return
         hasLocalEdits = false
         viewModelScope.launch {
             val room = roomRepository.getActiveRoom() ?: activeRoom.value ?: return@launch
             seededRoomCode = room.roomCode
-            _editorState.value = EditorStateReducer.seedFromRoom(room)
+            _editorState.update { current ->
+                EditorStateReducer.seedFromRoom(room).copy(
+                    stickerTray = current.stickerTray,
+                    selectedTrayStickerId = current.selectedTrayStickerId,
+                    activeStickerFrame = current.activeStickerFrame,
+                    activeStickerBorderColorHex = current.activeStickerBorderColorHex
+                )
+            }
         }
     }
 
@@ -276,35 +297,52 @@ class UpdateTextViewModel @Inject constructor(
         if (_isUpdating.value) return
 
         viewModelScope.launch {
-            val cleanState = EditorStateReducer.finishEditingText(_editorState.value)
+            val cleanState = EditorStateReducer.finishEditingSticker(
+                EditorStateReducer.finishEditingText(_editorState.value)
+            )
             _editorState.value = cleanState
-            val roomCode = activeRoom.value?.roomCode ?: roomRepository.getActiveRoom()?.roomCode
-            if (roomCode == null) {
+
+            val hasRenderableContent = cleanState.elements.any { element ->
+                (element.type == ElementType.TEXT && element.text?.content?.isNotBlank() == true) ||
+                    (element.type == ElementType.STICKER && element.sticker != null)
+            }
+            if (!hasRenderableContent) {
+                sharedFlowUpdateName.emit(HomeScreen.ShowSnackBar("Add text or a sticker before saving"))
+                return@launch
+            }
+
+            val room = activeRoom.value ?: roomRepository.getActiveRoom()
+            if (room == null) {
                 sharedFlowUpdateName.emit(HomeScreen.ShowSnackBar("No active room selected"))
                 return@launch
             }
 
-            val textElements = cleanState.elements.filter {
-                it.type == ElementType.TEXT && it.text != null
-            }
             val normalizedBg = EditorStateReducer.normalizeColorToHex(
                 cleanState.backgroundColor,
                 fallback = "#FFFFFF"
             )
-            val elementsJson = RoomConverters.fromElements(textElements)
 
             _isUpdating.value = true
             sharedFlowUpdateName.emit(HomeScreen.Sending)
             try {
-                val resp = updateNameRepo.uploadScene(
+                val pngBytes = withContext(Dispatchers.IO) {
+                    doodleSceneRenderer.renderToPngBytes(cleanState.elements)
+                }
+
+                val resp = updateNameRepo.uploadDoodle(
                     backgroundColor = normalizedBg,
-                    elementsJson = elementsJson,
-                    roomCode = roomCode
+                    pngBytes = pngBytes,
+                    roomCode = room.roomCode
                 )
                 if (resp.isSuccessful) {
-                    roomRepository.updateActiveRoomScene(
+                    val returnedHash = resp.body()?.get("bitmapHash")?.takeIf { it.isNotBlank() }
+                    Log.d("UpdateTextViewModel", "uploadDoodle ok room=${room.roomName} returnedHash=$returnedHash")
+                    if (returnedHash != null) {
+                        doodleImageCache.cacheUploadedPng(room.roomName, returnedHash, pngBytes)
+                    }
+                    roomRepository.updateActiveRoomPayload(
                         backgroundColor = normalizedBg,
-                        elements = textElements
+                        bitmapHash = returnedHash
                     )
                     hasLocalEdits = false
                     sharedFlowUpdateName.emit(HomeScreen.Success)

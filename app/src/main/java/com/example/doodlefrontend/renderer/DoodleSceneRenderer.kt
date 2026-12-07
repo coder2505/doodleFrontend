@@ -26,6 +26,7 @@ import com.example.doodlefrontend.views.updatetext.frames.clampStickerImageTrans
 import com.example.doodlefrontend.views.updatetext.frames.drawStickerFrameBorder
 import com.example.doodlefrontend.views.updatetext.frames.frameClipBounds
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.EnumMap
 import javax.inject.Inject
@@ -35,8 +36,8 @@ import kotlin.math.roundToInt
 
 /**
  * Standalone offscreen Android [Canvas] renderer for [CanvasElement] scenes.
- * Produces transparent `ARGB_8888` bitmaps clamped to `[64..512]` pixels per side so
- * future Glance `RemoteViews` payloads stay within Android Binder memory limits.
+ * Produces transparent `ARGB_8888` bitmaps clamped to `[64..512]` for Glance `RemoteViews`
+ * or up to [EXPORT_SIDE_PX] (`800px`) for crisp PNG exports.
  */
 @Singleton
 class DoodleSceneRenderer @Inject constructor(
@@ -46,7 +47,7 @@ class DoodleSceneRenderer @Inject constructor(
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     fun renderToBitmap(elements: List<CanvasElement>, sidePx: Int): Bitmap {
-        val safeSide = sidePx.coerceIn(MIN_SIDE_PX, MAX_SIDE_PX)
+        val safeSide = sidePx.coerceIn(MIN_SIDE_PX, EXPORT_SIDE_PX)
         val bitmap = createBitmap(safeSide, safeSide, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
@@ -68,10 +69,38 @@ class DoodleSceneRenderer @Inject constructor(
         return bitmap
     }
 
+    /**
+     * Renders [elements] to a transparent PNG at [EXPORT_SIDE_PX], automatically falling back
+     * to [MAX_SIDE_PX] if a dense photo sticker exceeds [maxBytes].
+     */
+    fun renderToPngBytes(
+        elements: List<CanvasElement>,
+        maxBytes: Int = DEFAULT_MAX_PNG_BYTES
+    ): ByteArray {
+        val primaryBytes = encodePng(elements, EXPORT_SIDE_PX)
+        if (primaryBytes.size <= maxBytes) return primaryBytes
+        return encodePng(elements, MAX_SIDE_PX)
+    }
+
+    private fun encodePng(elements: List<CanvasElement>, sidePx: Int): ByteArray {
+        val bitmap = renderToBitmap(elements, sidePx)
+        return try {
+            ByteArrayOutputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                out.toByteArray()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     private fun drawText(canvas: Canvas, text: TextPayload, sidePx: Int) {
         if (text.content.isBlank()) return
 
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        val paint = TextPaint(
+            Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG
+        ).apply {
+            hinting = Paint.HINTING_OFF
             typeface = getTypeface(text.font)
             color = DoodleColorUtils.parseColor(text.colorHex, Color.Black).toArgb()
             textSize = (text.sizeFraction * sidePx).coerceAtLeast(1f)
@@ -191,5 +220,7 @@ class DoodleSceneRenderer @Inject constructor(
     companion object {
         const val MIN_SIDE_PX = 64
         const val MAX_SIDE_PX = 512
+        const val EXPORT_SIDE_PX = 800
+        const val DEFAULT_MAX_PNG_BYTES = 900 * 1024
     }
 }

@@ -2,11 +2,11 @@ package com.example.doodlefrontend.repository
 
 import android.content.Context
 import android.util.Log
-import com.example.doodlefrontend.configurations.RoomConverters
 import com.example.doodlefrontend.model.CanvasElement
 import com.example.doodlefrontend.model.EditorStateReducer
 import com.example.doodlefrontend.model.ElementType
 import com.example.doodlefrontend.model.UserRoomEntity
+import com.example.doodlefrontend.renderer.DoodleImageCache
 import com.example.doodlefrontend.services.WidgetUpdater
 import com.example.doodlefrontend.utils.DoodleColorUtils
 import com.example.doodlefrontend.views.widget.Widget
@@ -25,6 +25,7 @@ class RoomRepository @Inject constructor(
     private val daoRoom: DAO_Room,
     private val getRoomDetails: GetRoomDetails,
     private val getWidgetTextRepo: GetWidgetTextRepo,
+    private val doodleImageCache: DoodleImageCache,
     private val widget: Widget
 ) {
     fun observeAllRooms(): Flow<List<UserRoomEntity>> = daoRoom.observeAll()
@@ -72,6 +73,26 @@ class RoomRepository @Inject constructor(
         return true
     }
 
+    suspend fun updateActiveRoomPayload(
+        backgroundColor: String,
+        bitmapHash: String?
+    ): Boolean {
+        val active = daoRoom.getActiveRoom() ?: return false
+        val normalizedBg = EditorStateReducer.normalizeColorToHex(
+            backgroundColor,
+            fallback = active.backgroundColor
+        )
+        val cleanHash = bitmapHash?.takeIf { it.isNotBlank() }
+        daoRoom.updateRoomPayload(active.roomCode, normalizedBg, cleanHash)
+        syncWidget(
+            active.copy(
+                backgroundColor = normalizedBg,
+                bitmapHash = cleanHash
+            )
+        )
+        return true
+    }
+
     suspend fun syncRoomFromServer(roomCode: Long? = null): Boolean {
         return try {
             val targetCode = roomCode ?: daoRoom.getActiveRoom()?.roomCode ?: return true
@@ -82,22 +103,37 @@ class RoomRepository @Inject constructor(
             val body = response.body() ?: return true
             val resolvedCode = body["roomCode"]?.toLongOrNull() ?: targetCode
             val existing = daoRoom.getRoomByCode(resolvedCode)
+            val resolvedName = body["roomName"]?.takeIf { it.isNotBlank() }
+                ?: existing?.roomName
+                ?: "Room $resolvedCode"
             val normalizedBg = EditorStateReducer.normalizeColorToHex(
                 body["backgroundColor"],
                 fallback = existing?.backgroundColor ?: DoodleColorUtils.DEFAULT_COLOR
             )
-            val elements = RoomConverters.toElements(body["elementsJson"])
+            val incomingHash = body["bitmapHash"]?.takeIf { it.isNotBlank() }
+
+            if (incomingHash != null &&
+                (existing?.bitmapHash != incomingHash || !doodleImageCache.isCached(resolvedName, incomingHash))
+            ) {
+                val cached = doodleImageCache.ensureCached(resolvedName, incomingHash)
+                Log.d("RoomRepository", "syncRoomFromServer room=$resolvedCode hash=$incomingHash cached=$cached")
+            }
 
             if (existing != null) {
-                daoRoom.updateRoomScene(resolvedCode, normalizedBg, elements)
-                syncWidget(existing.copy(backgroundColor = normalizedBg, elements = elements))
+                daoRoom.updateRoomPayload(resolvedCode, normalizedBg, incomingHash)
+                syncWidget(
+                    existing.copy(
+                        backgroundColor = normalizedBg,
+                        bitmapHash = incomingHash
+                    )
+                )
             } else {
                 val shouldActivate = daoRoom.getActiveRoom() == null
                 val newRoom = UserRoomEntity(
                     roomCode = resolvedCode,
-                    roomName = "Room $resolvedCode",
+                    roomName = resolvedName,
                     backgroundColor = normalizedBg,
-                    elements = elements,
+                    bitmapHash = incomingHash,
                     isActiveRoom = shouldActivate
                 )
                 daoRoom.upsertRoom(newRoom)
@@ -114,8 +150,37 @@ class RoomRepository @Inject constructor(
         }
     }
 
-    fun syncRoomFromFcmBlocking(roomCode: Long?) {
+    @JvmOverloads
+    fun syncRoomFromFcmBlocking(
+        roomCode: Long?,
+        backgroundColor: String? = null,
+        bitmapHash: String? = null
+    ) {
         runBlocking(Dispatchers.IO) {
+            val cleanHash = bitmapHash?.takeIf { it.isNotBlank() }
+            if (roomCode != null && cleanHash != null) {
+                val existing = daoRoom.getRoomByCode(roomCode)
+                if (existing != null) {
+                    val normalizedBg = EditorStateReducer.normalizeColorToHex(
+                        backgroundColor,
+                        fallback = existing.backgroundColor
+                    )
+                    if (existing.bitmapHash != cleanHash ||
+                        !doodleImageCache.isCached(existing.roomName, cleanHash)
+                    ) {
+                        val cached = doodleImageCache.ensureCached(existing.roomName, cleanHash)
+                        Log.d("RoomRepository", "FCM sync room=$roomCode hash=$cleanHash cached=$cached")
+                    }
+                    daoRoom.updateRoomPayload(roomCode, normalizedBg, cleanHash)
+                    syncWidget(
+                        existing.copy(
+                            backgroundColor = normalizedBg,
+                            bitmapHash = cleanHash
+                        )
+                    )
+                    return@runBlocking
+                }
+            }
             syncRoomFromServer(roomCode)
         }
     }
@@ -161,10 +226,16 @@ class RoomRepository @Inject constructor(
                     roomMap["backgroundColor"],
                     fallback = existing?.backgroundColor ?: DoodleColorUtils.DEFAULT_COLOR
                 )
-                val resolvedElements = if (roomMap.containsKey("elementsJson")) {
-                    RoomConverters.toElements(roomMap["elementsJson"])
+                val resolvedHash = if (roomMap.containsKey("bitmapHash")) {
+                    roomMap["bitmapHash"]?.takeIf { it.isNotBlank() }
                 } else {
-                    existing?.elements ?: emptyList()
+                    existing?.bitmapHash
+                }
+                if (resolvedHash != null &&
+                    (existing?.bitmapHash != resolvedHash || !doodleImageCache.isCached(resolvedName, resolvedHash))
+                ) {
+                    val cached = doodleImageCache.ensureCached(resolvedName, resolvedHash)
+                    Log.d("RoomRepository", "syncOnAppOpen room=$code hash=$resolvedHash cached=$cached")
                 }
 
                 daoRoom.upsertRoom(
@@ -172,7 +243,8 @@ class RoomRepository @Inject constructor(
                         roomCode = code,
                         roomName = resolvedName,
                         backgroundColor = resolvedBg,
-                        elements = resolvedElements,
+                        bitmapHash = resolvedHash,
+                        elements = existing?.elements ?: emptyList(),
                         isActiveRoom = existing?.isActiveRoom ?: false
                     )
                 )
