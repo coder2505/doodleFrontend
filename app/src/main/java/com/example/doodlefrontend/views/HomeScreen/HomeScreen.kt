@@ -47,6 +47,8 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.doodlefrontend.R
 import com.example.doodlefrontend.Routes
+import com.example.doodlefrontend.repository.DAO_Room
+import com.example.doodlefrontend.repository.RoomRepository
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
@@ -60,9 +62,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 @Preview
 @Composable
 fun HomeScreen(
+    roomId : Long = -1L,
     updateTextViewModel: UpdateTextViewModel = hiltViewModel(),
     getRoomDetails: GetRoomDetailsViewModel = hiltViewModel(),
-    navController: NavController = rememberNavController()
+    navController: NavController = rememberNavController(),
 ) {
 
     val activeRoom = getRoomDetails.activeRoom.collectAsState().value
@@ -82,6 +85,11 @@ fun HomeScreen(
     val currentView = LocalView.current
 
     Log.d("hi", "HomeScreen: $backgroundColorHex")
+
+
+    if(roomId != -1L){
+        getRoomDetails.selectRoom(roomCode = roomId)
+    }
 
     DoodleFrontendTheme {
 

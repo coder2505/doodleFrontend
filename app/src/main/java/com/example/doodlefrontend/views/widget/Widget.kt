@@ -70,6 +70,7 @@ class Widget @Inject constructor() : GlanceAppWidget() {
             }
         }
 
+        val roomId = initialPrefs[ROOM_ID] ?: room?.roomCode ?: -1
         val resolvedRoomName = initialPrefs[KEY_ROOM_NAME] ?: room?.roomName ?: ""
         val resolvedBitmapHash = initialPrefs[KEY_BITMAP_HASH] ?: room?.bitmapHash
         val doodleBitmap = if (!resolvedBitmapHash.isNullOrBlank() && resolvedRoomName.isNotBlank()) {
@@ -94,10 +95,12 @@ class Widget @Inject constructor() : GlanceAppWidget() {
                 ?: room?.backgroundColor
                 ?: DoodleColorUtils.DEFAULT_WIDGET_COLOR
 
+
             WidgetContent(
                 componentName = componentName,
                 backgroundColorHex = backgroundColor,
-                doodleBitmap = doodleBitmap
+                doodleBitmap = doodleBitmap,
+                roomCode = roomId
             )
         }
     }

@@ -37,10 +37,13 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var tokenManager: TokenManager
 
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+
+            val room_id = intent?.getLongExtra("room_id",-1L) ?:-1L
 
             val navController = rememberNavController()
 
@@ -84,7 +87,7 @@ class MainActivity : ComponentActivity() {
 
                     composable(Routes.HomeScreen) {
 
-                        HomeScreen(navController = navController)
+                        HomeScreen(roomId = room_id,navController = navController)
 
                     }
 
