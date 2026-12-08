@@ -75,7 +75,8 @@ class RoomRepository @Inject constructor(
 
     suspend fun updateActiveRoomPayload(
         backgroundColor: String,
-        bitmapHash: String?
+        bitmapHash: String?,
+        modifiedByUser: String? = null
     ): Boolean {
         val active = daoRoom.getActiveRoom() ?: return false
         val normalizedBg = EditorStateReducer.normalizeColorToHex(
@@ -83,11 +84,13 @@ class RoomRepository @Inject constructor(
             fallback = active.backgroundColor
         )
         val cleanHash = bitmapHash?.takeIf { it.isNotBlank() }
-        daoRoom.updateRoomPayload(active.roomCode, normalizedBg, cleanHash)
+        val resolvedUser = resolveModifiedByUser(modifiedByUser, active.modifiedByUser)
+        daoRoom.updateRoomPayload(active.roomCode, normalizedBg, cleanHash, resolvedUser)
         syncWidget(
             active.copy(
                 backgroundColor = normalizedBg,
-                bitmapHash = cleanHash
+                bitmapHash = cleanHash,
+                modifiedByUser = resolvedUser
             )
         )
         return true
@@ -111,6 +114,7 @@ class RoomRepository @Inject constructor(
                 fallback = existing?.backgroundColor ?: DoodleColorUtils.DEFAULT_COLOR
             )
             val incomingHash = body["bitmapHash"]?.takeIf { it.isNotBlank() }
+            val resolvedUser = resolveModifiedByUser(body["updatedByUser"], existing?.modifiedByUser)
 
             if (incomingHash != null &&
                 (existing?.bitmapHash != incomingHash || !doodleImageCache.isCached(resolvedName, incomingHash))
@@ -120,11 +124,12 @@ class RoomRepository @Inject constructor(
             }
 
             if (existing != null) {
-                daoRoom.updateRoomPayload(resolvedCode, normalizedBg, incomingHash)
+                daoRoom.updateRoomPayload(resolvedCode, normalizedBg, incomingHash, resolvedUser)
                 syncWidget(
                     existing.copy(
                         backgroundColor = normalizedBg,
-                        bitmapHash = incomingHash
+                        bitmapHash = incomingHash,
+                        modifiedByUser = resolvedUser
                     )
                 )
             } else {
@@ -134,6 +139,7 @@ class RoomRepository @Inject constructor(
                     roomName = resolvedName,
                     backgroundColor = normalizedBg,
                     bitmapHash = incomingHash,
+                    modifiedByUser = resolvedUser,
                     isActiveRoom = shouldActivate
                 )
                 daoRoom.upsertRoom(newRoom)
@@ -154,7 +160,8 @@ class RoomRepository @Inject constructor(
     fun syncRoomFromFcmBlocking(
         roomCode: Long?,
         backgroundColor: String? = null,
-        bitmapHash: String? = null
+        bitmapHash: String? = null,
+        updatedByUser: String? = null
     ) {
         runBlocking(Dispatchers.IO) {
             val cleanHash = bitmapHash?.takeIf { it.isNotBlank() }
@@ -165,17 +172,19 @@ class RoomRepository @Inject constructor(
                         backgroundColor,
                         fallback = existing.backgroundColor
                     )
+                    val resolvedUser = resolveModifiedByUser(updatedByUser, existing.modifiedByUser)
                     if (existing.bitmapHash != cleanHash ||
                         !doodleImageCache.isCached(existing.roomName, cleanHash)
                     ) {
                         val cached = doodleImageCache.ensureCached(existing.roomName, cleanHash)
                         Log.d("RoomRepository", "FCM sync room=$roomCode hash=$cleanHash cached=$cached")
                     }
-                    daoRoom.updateRoomPayload(roomCode, normalizedBg, cleanHash)
+                    daoRoom.updateRoomPayload(roomCode, normalizedBg, cleanHash, resolvedUser)
                     syncWidget(
                         existing.copy(
                             backgroundColor = normalizedBg,
-                            bitmapHash = cleanHash
+                            bitmapHash = cleanHash,
+                            modifiedByUser = resolvedUser
                         )
                     )
                     return@runBlocking
@@ -231,6 +240,7 @@ class RoomRepository @Inject constructor(
                 } else {
                     existing?.bitmapHash
                 }
+                val resolvedUser = resolveModifiedByUser(roomMap["updatedByUser"], existing?.modifiedByUser)
                 if (resolvedHash != null &&
                     (existing?.bitmapHash != resolvedHash || !doodleImageCache.isCached(resolvedName, resolvedHash))
                 ) {
@@ -244,6 +254,7 @@ class RoomRepository @Inject constructor(
                         roomName = resolvedName,
                         backgroundColor = resolvedBg,
                         bitmapHash = resolvedHash,
+                        modifiedByUser = resolvedUser,
                         elements = existing?.elements ?: emptyList(),
                         isActiveRoom = existing?.isActiveRoom ?: false
                     )
@@ -259,6 +270,12 @@ class RoomRepository @Inject constructor(
         } catch (e: Exception) {
             Log.e("RoomRepository", "Failed to sync room details on app open", e)
         }
+    }
+
+    private fun resolveModifiedByUser(incoming: String?, existing: String? = null): String {
+        return incoming?.takeIf { it.isNotBlank() }
+            ?: existing?.takeIf { it.isNotBlank() }
+            ?: "user123"
     }
 
     private suspend fun syncWidget(room: UserRoomEntity) {

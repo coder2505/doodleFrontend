@@ -10,7 +10,7 @@ import com.example.doodlefrontend.model.UserRoomEntity
 import com.example.doodlefrontend.repository.DAO_Room
 import com.google.gson.Gson
 
-@Database(entities = [UserRoomEntity::class], version = 4, exportSchema = false)
+@Database(entities = [UserRoomEntity::class], version = 5, exportSchema = false)
 @ColumnTypeConverters(RoomConverters::class)
 abstract class RoomDB : RoomDatabase() {
     abstract fun daoRoom(): DAO_Room

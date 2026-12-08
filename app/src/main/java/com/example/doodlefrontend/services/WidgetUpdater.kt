@@ -80,6 +80,7 @@ object WidgetUpdater {
         } else {
             prefs.remove(Widget.KEY_BITMAP_HASH)
         }
+        prefs[Widget.KEY_MODIFIED_BY_USER] = room.modifiedByUser.ifBlank { "user123" }
         prefs[Widget.KEY_ELEMENTS_JSON] = RoomConverters.fromElements(room.elements)
         prefs[Widget.KEY_RENDER_VERSION] = nextRenderVersion(prefs)
     }

@@ -56,13 +56,14 @@ interface DAO_Room {
     ): Int
 
     @Query(
-        "UPDATE user_rooms SET backgroundColor = :backgroundColor, bitmapHash = :bitmapHash " +
-            "WHERE roomCode = :roomCode"
+        "UPDATE user_rooms SET backgroundColor = :backgroundColor, bitmapHash = :bitmapHash, " +
+            "modifiedByUser = :modifiedByUser WHERE roomCode = :roomCode"
     )
     suspend fun updateRoomPayload(
         roomCode: Long,
         backgroundColor: String,
-        bitmapHash: String?
+        bitmapHash: String?,
+        modifiedByUser: String
     ): Int
 
     @Query("UPDATE user_rooms SET roomName = :roomName WHERE roomCode = :roomCode")

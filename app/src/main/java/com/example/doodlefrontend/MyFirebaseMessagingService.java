@@ -42,7 +42,8 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
             entryPoint.roomRepository().syncRoomFromFcmBlocking(
                     roomCode,
                     data.get("backgroundColor"),
-                    data.get("bitmapHash")
+                    data.get("bitmapHash"),
+                    data.get("updatedByUser")
             );
         }
     }

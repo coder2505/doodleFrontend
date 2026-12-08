@@ -43,6 +43,7 @@ class Widget @Inject constructor() : GlanceAppWidget() {
         val KEY_ROOM_NAME = stringPreferencesKey("roomName")
         val KEY_BACKGROUND_COLOR = stringPreferencesKey("backgroundColor")
         val KEY_BITMAP_HASH = stringPreferencesKey("bitmapHash")
+        val KEY_MODIFIED_BY_USER = stringPreferencesKey("modified_by_user")
         val KEY_ELEMENTS_JSON = stringPreferencesKey("elementsJson")
         val KEY_RENDER_VERSION = longPreferencesKey("renderVersion")
     }

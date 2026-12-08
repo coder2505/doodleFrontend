@@ -335,14 +335,17 @@ class UpdateTextViewModel @Inject constructor(
                     roomCode = room.roomCode
                 )
                 if (resp.isSuccessful) {
-                    val returnedHash = resp.body()?.get("bitmapHash")?.takeIf { it.isNotBlank() }
-                    Log.d("UpdateTextViewModel", "uploadDoodle ok room=${room.roomName} returnedHash=$returnedHash")
+                    val body = resp.body()
+                    val returnedHash = body?.get("bitmapHash")?.takeIf { it.isNotBlank() }
+                    val returnedUser = body?.get("updatedByUser")?.takeIf { it.isNotBlank() }
+                    Log.d("UpdateTextViewModel", "uploadDoodle ok room=${room.roomName} returnedHash=$returnedHash updatedBy=$returnedUser")
                     if (returnedHash != null) {
                         doodleImageCache.cacheUploadedPng(room.roomName, returnedHash, pngBytes)
                     }
                     roomRepository.updateActiveRoomPayload(
                         backgroundColor = normalizedBg,
-                        bitmapHash = returnedHash
+                        bitmapHash = returnedHash,
+                        modifiedByUser = returnedUser
                     )
                     hasLocalEdits = false
                     sharedFlowUpdateName.emit(HomeScreen.Success)

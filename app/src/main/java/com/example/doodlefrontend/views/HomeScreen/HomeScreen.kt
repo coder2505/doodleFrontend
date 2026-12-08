@@ -74,6 +74,7 @@ fun HomeScreen(
     val backgroundColorHex =
         activeRoom?.backgroundColor ?: DoodleColorUtils.DEFAULT_COLOR
     val bitmapHash = activeRoom?.bitmapHash
+    val modifiedByUser = activeRoom?.modifiedByUser?.takeIf { it.isNotBlank() } ?: "user123"
     val doodleBitmap by produceState<ImageBitmap?>(
         initialValue = null,
         key1 = roomName,
@@ -183,7 +184,7 @@ fun HomeScreen(
                     }
                 }
                 Text(
-                    "User123",
+                    modifiedByUser,
                     modifier = Modifier.fillMaxWidth(),
                     fontFamily = notcursiveFont,
                     fontSize = 20.sp,
