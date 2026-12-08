@@ -4,6 +4,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 
+import com.example.doodlefrontend.repository.FcmTokenRepository;
 import com.example.doodlefrontend.repository.RoomRepository;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
@@ -21,6 +22,18 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
     @InstallIn(SingletonComponent.class)
     public interface MessagingServiceEntryPoint {
         RoomRepository roomRepository();
+        FcmTokenRepository fcmTokenRepository();
+    }
+
+    @Override
+    public void onRegistered(@NonNull String installationId) {
+        super.onRegistered(installationId);
+        Log.d("FCM", "onRegistered received");
+        MessagingServiceEntryPoint entryPoint = EntryPoints.get(
+                getApplicationContext(),
+                MessagingServiceEntryPoint.class
+        );
+        entryPoint.fcmTokenRepository().syncIfNeededBlocking(installationId);
     }
 
     @Override

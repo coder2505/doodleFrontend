@@ -26,7 +26,8 @@ class RoomRepository @Inject constructor(
     private val getRoomDetails: GetRoomDetails,
     private val getWidgetTextRepo: GetWidgetTextRepo,
     private val doodleImageCache: DoodleImageCache,
-    private val widget: Widget
+    private val widget: Widget,
+    private val fcmTokenRepository: FcmTokenRepository
 ) {
     fun observeAllRooms(): Flow<List<UserRoomEntity>> = daoRoom.observeAll()
 
@@ -215,6 +216,7 @@ class RoomRepository @Inject constructor(
     }
 
     suspend fun syncOnAppOpen() {
+        fcmTokenRepository.syncIfNeeded()
         try {
             val response = getRoomDetails.getRoomDetails()
             if (!response.isSuccessful) return

@@ -20,6 +20,7 @@ class UploadNamePost @Inject constructor(
                 Log.d("RESPONSE SUCCESS", "uploadName: ${response.body()}")
                 response.body()?.let {
                     tokenManager.saveTokens(it.accessToken, it.refreshToken, it.userId)
+                    tokenManager.saveFcmToken(fcmToken)
                 }
                 NameUpload.Success()
             } else {

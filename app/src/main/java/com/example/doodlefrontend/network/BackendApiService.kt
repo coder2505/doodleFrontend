@@ -13,6 +13,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -67,6 +68,11 @@ interface BackendApiService {
     suspend fun getRoomMembers(
         @Query("roomCode") roomCode: Long? = null
     ) : Response<List<String>>
+
+    @PUT("/user/fcm-token")
+    suspend fun updateFcmToken(
+        @Body body: Map<String, String>
+    ): Response<Unit>
 
     @GET("/get/roomDetails")
     suspend fun getRoomDetails() : Response<List<Map<String, String>>>

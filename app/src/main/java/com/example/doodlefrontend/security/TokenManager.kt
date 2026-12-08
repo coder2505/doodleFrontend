@@ -26,6 +26,7 @@ class TokenManager @Inject constructor(
         private val ACCESS_TOKEN_KEY = stringPreferencesKey("access_token")
         private val REFRESH_TOKEN_KEY = stringPreferencesKey("refresh_token")
         private val USER_ID_KEY = stringPreferencesKey("user_id")
+        private val FCM_TOKEN_KEY = stringPreferencesKey("fcm_token")
     }
 
     suspend fun saveTokens(accessToken: String, refreshToken: String, userId: String) {
@@ -57,6 +58,16 @@ class TokenManager @Inject constructor(
     
     val userIdFlow: Flow<String?> = context.dataStore.data.map { prefs ->
         prefs[USER_ID_KEY]?.let { cryptoManager.decryptString(it) }
+    }
+
+    suspend fun saveFcmToken(fcmToken: String) {
+        context.dataStore.edit { prefs ->
+            prefs[FCM_TOKEN_KEY] = fcmToken
+        }
+    }
+
+    suspend fun getFcmToken(): String? {
+        return context.dataStore.data.map { prefs -> prefs[FCM_TOKEN_KEY] }.first()
     }
 
     fun getAccessToken(): String? {
