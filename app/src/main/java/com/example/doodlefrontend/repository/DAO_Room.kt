@@ -66,6 +66,18 @@ interface DAO_Room {
         modifiedByUser: String
     ): Int
 
+    @Query(
+        "UPDATE user_rooms SET roomName = :roomName, backgroundColor = :backgroundColor, " +
+            "bitmapHash = :bitmapHash, modifiedByUser = :modifiedByUser WHERE roomCode = :roomCode"
+    )
+    suspend fun updateSyncedRoom(
+        roomCode: Long,
+        roomName: String,
+        backgroundColor: String,
+        bitmapHash: String?,
+        modifiedByUser: String
+    ): Int
+
     @Query("UPDATE user_rooms SET roomName = :roomName WHERE roomCode = :roomCode")
     suspend fun updateRoomName(roomCode: Long, roomName: String): Int
 }

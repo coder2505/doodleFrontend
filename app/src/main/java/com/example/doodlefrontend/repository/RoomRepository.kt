@@ -250,17 +250,26 @@ class RoomRepository @Inject constructor(
                     Log.d("RoomRepository", "syncOnAppOpen room=$code hash=$resolvedHash cached=$cached")
                 }
 
-                daoRoom.upsertRoom(
-                    UserRoomEntity(
-                        roomCode = code,
-                        roomName = resolvedName,
-                        backgroundColor = resolvedBg,
-                        bitmapHash = resolvedHash,
-                        modifiedByUser = resolvedUser,
-                        elements = existing?.elements ?: emptyList(),
-                        isActiveRoom = existing?.isActiveRoom ?: false
-                    )
+                val updatedRows = daoRoom.updateSyncedRoom(
+                    roomCode = code,
+                    roomName = resolvedName,
+                    backgroundColor = resolvedBg,
+                    bitmapHash = resolvedHash,
+                    modifiedByUser = resolvedUser
                 )
+                if (updatedRows == 0) {
+                    daoRoom.upsertRoom(
+                        UserRoomEntity(
+                            roomCode = code,
+                            roomName = resolvedName,
+                            backgroundColor = resolvedBg,
+                            bitmapHash = resolvedHash,
+                            modifiedByUser = resolvedUser,
+                            elements = emptyList(),
+                            isActiveRoom = false
+                        )
+                    )
+                }
             }
 
             if (daoRoom.getActiveRoom() == null && firstSyncedCode != null) {
