@@ -32,6 +32,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.doodlefrontend.model.CanvasElement
 import com.example.doodlefrontend.model.DoodleFont
+import com.example.doodlefrontend.model.DoodleStroke
 import com.example.doodlefrontend.model.EditorUiState
 import com.example.doodlefrontend.model.ElementType
 import com.example.doodlefrontend.model.StickerFrame
@@ -51,13 +52,19 @@ data class UpdateTextEditorActions(
     val onElementPointerDown: (String) -> Unit = {},
     val onTransformActive: (dxNorm: Float, dyNorm: Float, zoom: Float, rotationDegDelta: Float) -> Unit = { _, _, _, _ -> },
     val onGestureEnd: (isCleanTap: Boolean, dropInTrash: Boolean) -> Unit = { _, _ -> },
-    val onAddTextClick: () -> Unit = {},
+    val onAddTextAt: (xNorm: Float, yNorm: Float) -> Unit = { _, _ -> },
     val onEditTextClick: (String) -> Unit = {},
     val onEditingContentChange: (String) -> Unit = {},
     val onEditingFontSelected: (DoodleFont) -> Unit = {},
     val onEditingSizeSelected: (String) -> Unit = {},
     val onEditingColorSelected: (String) -> Unit = {},
     val onFinishEditingText: () -> Unit = {},
+    val onAddDoodleAt: (xNorm: Float, yNorm: Float) -> Unit = { _, _ -> },
+    val onEditDoodleClick: (String) -> Unit = {},
+    val onAddDoodleStroke: (DoodleStroke) -> Unit = {},
+    val onUndoDoodleStroke: () -> Unit = {},
+    val onClearDoodleStrokes: () -> Unit = {},
+    val onFinishEditingDoodle: () -> Unit = {},
     val onAddStickerClick: () -> Unit = {},
     val onRemoveTraySticker: (String) -> Unit = {},
     val onSelectTraySticker: (String) -> Unit = {},
@@ -87,7 +94,7 @@ fun UpdateTextEditorContent(
     actions: UpdateTextEditorActions
 ) {
     val scrollState = rememberScrollState()
-    var selectedTab by remember { mutableStateOf(UpdateTextTab.TEXT) }
+    var selectedTab by remember { mutableStateOf(UpdateTextTab.DOODLE) }
     var rootBoundsInRoot by remember { mutableStateOf<Rect?>(null) }
     var canvasBoundsInRoot by remember { mutableStateOf<Rect?>(null) }
     var draggingSticker by remember { mutableStateOf<DraggingStickerState?>(null) }
@@ -96,8 +103,14 @@ fun UpdateTextEditorContent(
     val textElements = remember(uiState.elements) {
         uiState.elements.filter { it.type == ElementType.TEXT }
     }
+    val doodleElements = remember(uiState.elements) {
+        uiState.elements.filter { it.type == ElementType.DOODLE }
+    }
     val editingElement = uiState.editingTextId?.let { id ->
         uiState.elements.firstOrNull { it.id == id && it.type == ElementType.TEXT }
+    }
+    val editingDoodleElement = uiState.editingDoodleId?.let { id ->
+        uiState.elements.firstOrNull { it.id == id && it.type == ElementType.DOODLE }
     }
     val editingStickerElement = uiState.editingStickerId?.let { id ->
         uiState.elements.firstOrNull { it.id == id && it.type == ElementType.STICKER }
@@ -141,6 +154,13 @@ fun UpdateTextEditorContent(
                         onElementPointerDown = actions.onElementPointerDown,
                         onTransformActive = actions.onTransformActive,
                         onGestureEnd = actions.onGestureEnd,
+                        onCanvasTap = { xNorm, yNorm ->
+                            when (selectedTab) {
+                                UpdateTextTab.TEXT -> actions.onAddTextAt(xNorm, yNorm)
+                                UpdateTextTab.DOODLE -> actions.onAddDoodleAt(xNorm, yNorm)
+                                UpdateTextTab.STICKERS, UpdateTextTab.BACKGROUND -> Unit
+                            }
+                        },
                         getCachedStickerBitmap = actions.getCachedStickerBitmap,
                         loadStickerBitmap = actions.loadStickerBitmap,
                         isDropTargetHovered = isHoveringDropTarget,
@@ -155,6 +175,7 @@ fun UpdateTextEditorContent(
                     UpdateTextOptionsCard(
                         selectedTab = selectedTab,
                         textElements = textElements,
+                        doodleElements = doodleElements,
                         stickerTray = uiState.stickerTray,
                         selectedTrayStickerId = uiState.selectedTrayStickerId,
                         activeStickerFrame = uiState.activeStickerFrame,
@@ -162,8 +183,8 @@ fun UpdateTextEditorContent(
                             .takeUnless { it == StickerPayload.NO_BORDER },
                         backgroundColorHex = uiState.backgroundColor,
                         isImportingSticker = isImportingSticker,
-                        onAddTextClick = actions.onAddTextClick,
                         onEditTextClick = actions.onEditTextClick,
+                        onEditDoodleClick = actions.onEditDoodleClick,
                         onAddStickerClick = actions.onAddStickerClick,
                         onSelectTraySticker = actions.onSelectTraySticker,
                         onStickerPreviewClick = { item -> previewTrayStickerId = item.id },
@@ -226,6 +247,16 @@ fun UpdateTextEditorContent(
                     onSizeSelected = actions.onEditingSizeSelected,
                     onColorSelected = actions.onEditingColorSelected,
                     onFinishEditing = actions.onFinishEditingText
+                )
+            } else if (editingDoodleElement?.doodle != null) {
+                DoodleEditorOverlay(
+                    elementId = editingDoodleElement.id,
+                    doodlePayload = editingDoodleElement.doodle,
+                    backgroundColorHex = uiState.backgroundColor,
+                    onAddStroke = actions.onAddDoodleStroke,
+                    onUndoStroke = actions.onUndoDoodleStroke,
+                    onClearStrokes = actions.onClearDoodleStrokes,
+                    onFinishEditing = actions.onFinishEditingDoodle
                 )
             } else {
                 val editingSticker = editingStickerElement?.sticker

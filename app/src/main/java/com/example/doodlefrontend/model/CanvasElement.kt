@@ -11,10 +11,11 @@ data class CanvasElement(
     val type: ElementType,
     val transform: Transform = Transform(),
     val text: TextPayload? = null,
-    val sticker: StickerPayload? = null
+    val sticker: StickerPayload? = null,
+    val doodle: DoodlePayload? = null
 )
 
-enum class ElementType { TEXT, STICKER, UNKNOWN }
+enum class ElementType { TEXT, STICKER, DOODLE, UNKNOWN }
 
 data class Transform(
     val x: Float = 0.5f,          // Center X from canvas top-left, normalized [0f..1f]
@@ -112,6 +113,33 @@ enum class TextSizePreset(val key: String, val sizeFraction: Float) {
     }
 }
 
+data class DoodlePoint(
+    val x: Float,
+    val y: Float
+)
+
+enum class DoodleBrushSize(val key: String, val widthFraction: Float) {
+    S("S", 0.014f),
+    M("M", 0.028f),
+    L("L", 0.048f),
+    XL("XL", 0.075f)
+}
+
+data class DoodleStroke(
+    val points: List<DoodlePoint>,
+    val colorHex: String = "#000000",
+    val strokeWidthFraction: Float = DoodleBrushSize.M.widthFraction
+)
+
+data class DoodlePayload(
+    val strokes: List<DoodleStroke> = emptyList(),
+    val baseWidthFraction: Float = DEFAULT_BASE_WIDTH_FRACTION
+) {
+    companion object {
+        const val DEFAULT_BASE_WIDTH_FRACTION = 0.55f
+    }
+}
+
 data class EditorUiState(
     val backgroundColor: String = "#FFFFFF",
     val elements: List<CanvasElement> = emptyList(),
@@ -121,7 +149,8 @@ data class EditorUiState(
     val activeStickerBorderColorHex: String = StickerPayload.DEFAULT_BORDER_COLOR,
     val activeElementId: String? = null,
     val editingTextId: String? = null,
-    val editingStickerId: String? = null
+    val editingStickerId: String? = null,
+    val editingDoodleId: String? = null
 )
 
 
@@ -194,6 +223,7 @@ object EditorStateReducer {
             return when (active.type) {
                 ElementType.TEXT -> state.copy(activeElementId = null, editingTextId = activeId)
                 ElementType.STICKER -> state.copy(activeElementId = null, editingStickerId = activeId)
+                ElementType.DOODLE -> state.copy(activeElementId = null, editingDoodleId = activeId)
                 ElementType.UNKNOWN -> state.copy(activeElementId = null)
             }
         }
@@ -208,16 +238,93 @@ object EditorStateReducer {
         return state.copy(activeElementId = null)
     }
 
-    fun addTextElement(state: EditorUiState): EditorUiState {
+    fun addTextElement(
+        state: EditorUiState,
+        xNorm: Float = 0.5f,
+        yNorm: Float = 0.5f
+    ): EditorUiState {
         val element = CanvasElement(
             type = ElementType.TEXT,
-            transform = Transform(x = 0.5f, y = 0.5f),
+            transform = Transform(
+                x = xNorm.coerceIn(0f, 1f),
+                y = yNorm.coerceIn(0f, 1f)
+            ),
             text = TextPayload(content = "")
         )
         return state.copy(
             elements = state.elements + element,
             activeElementId = null,
             editingTextId = element.id
+        )
+    }
+
+    fun addDoodleElement(
+        state: EditorUiState,
+        xNorm: Float = 0.5f,
+        yNorm: Float = 0.5f
+    ): EditorUiState {
+        val element = CanvasElement(
+            type = ElementType.DOODLE,
+            transform = Transform(
+                x = xNorm.coerceIn(0f, 1f),
+                y = yNorm.coerceIn(0f, 1f)
+            ),
+            doodle = DoodlePayload()
+        )
+        return state.copy(
+            elements = state.elements + element,
+            activeElementId = null,
+            editingDoodleId = element.id
+        )
+    }
+
+    fun startEditingDoodle(state: EditorUiState, id: String): EditorUiState {
+        val target = state.elements.firstOrNull { it.id == id && it.type == ElementType.DOODLE }
+            ?: return state
+        val reordered = state.elements.filterNot { it.id == id } + target
+        return state.copy(
+            elements = reordered,
+            activeElementId = null,
+            editingDoodleId = id
+        )
+    }
+
+    private fun updateEditingDoodle(
+        state: EditorUiState,
+        transform: (DoodlePayload) -> DoodlePayload
+    ): EditorUiState {
+        val editingId = state.editingDoodleId ?: return state
+        val updated = state.elements.map { element ->
+            if (element.id == editingId && element.doodle != null) {
+                element.copy(doodle = transform(element.doodle))
+            } else {
+                element
+            }
+        }
+        return state.copy(elements = updated)
+    }
+
+    fun addDoodleStroke(state: EditorUiState, stroke: DoodleStroke): EditorUiState {
+        if (stroke.points.isEmpty()) return state
+        return updateEditingDoodle(state) { it.copy(strokes = it.strokes + stroke) }
+    }
+
+    fun undoDoodleStroke(state: EditorUiState): EditorUiState =
+        updateEditingDoodle(state) { doodle ->
+            if (doodle.strokes.isEmpty()) doodle else doodle.copy(strokes = doodle.strokes.dropLast(1))
+        }
+
+    fun clearDoodleStrokes(state: EditorUiState): EditorUiState =
+        updateEditingDoodle(state) { it.copy(strokes = emptyList()) }
+
+    fun finishEditingDoodle(state: EditorUiState): EditorUiState {
+        val editingId = state.editingDoodleId ?: return state
+        val filtered = state.elements.filterNot { element ->
+            element.id == editingId && (element.doodle?.strokes?.isEmpty() != false)
+        }
+        return state.copy(
+            elements = filtered,
+            editingDoodleId = null
         )
     }
 
@@ -399,7 +506,8 @@ object EditorStateReducer {
             elements = state.elements.filterNot { it.id == id },
             activeElementId = state.activeElementId?.takeUnless { it == id },
             editingTextId = state.editingTextId?.takeUnless { it == id },
-            editingStickerId = state.editingStickerId?.takeUnless { it == id }
+            editingStickerId = state.editingStickerId?.takeUnless { it == id },
+            editingDoodleId = state.editingDoodleId?.takeUnless { it == id }
         )
 
     fun bringToFront(state: EditorUiState, id: String): EditorUiState {

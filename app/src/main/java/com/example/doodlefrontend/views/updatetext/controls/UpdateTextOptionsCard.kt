@@ -18,6 +18,7 @@ import com.example.doodlefrontend.model.CanvasElement
 import com.example.doodlefrontend.model.StickerFrame
 import com.example.doodlefrontend.model.StickerTrayItem
 import com.example.doodlefrontend.views.updatetext.BackgroundOptionsSection
+import com.example.doodlefrontend.views.updatetext.DoodleOptionsSection
 import com.example.doodlefrontend.views.updatetext.StickersSection
 import com.example.doodlefrontend.views.updatetext.TextOptionsSection
 
@@ -25,14 +26,15 @@ import com.example.doodlefrontend.views.updatetext.TextOptionsSection
 fun UpdateTextOptionsCard(
     selectedTab: UpdateTextTab,
     textElements: List<CanvasElement>,
+    doodleElements: List<CanvasElement>,
     stickerTray: List<StickerTrayItem>,
     selectedTrayStickerId: String?,
     activeStickerFrame: StickerFrame,
     activeStickerBorderColorHex: String?,
     backgroundColorHex: String,
     isImportingSticker: Boolean,
-    onAddTextClick: () -> Unit,
     onEditTextClick: (String) -> Unit,
+    onEditDoodleClick: (String) -> Unit,
     onAddStickerClick: () -> Unit,
     onSelectTraySticker: (String) -> Unit,
     onStickerPreviewClick: (StickerTrayItem) -> Unit,
@@ -63,8 +65,13 @@ fun UpdateTextOptionsCard(
             when (selectedTab) {
                 UpdateTextTab.TEXT -> TextOptionsSection(
                     textElements = textElements,
-                    onAddTextClick = onAddTextClick,
                     onEditTextClick = onEditTextClick
+                )
+
+                UpdateTextTab.DOODLE -> DoodleOptionsSection(
+                    doodleElements = doodleElements,
+                    backgroundColorHex = backgroundColorHex,
+                    onEditDoodleClick = onEditDoodleClick
                 )
 
                 UpdateTextTab.STICKERS -> StickersSection(

@@ -17,6 +17,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withSave
 import com.example.doodlefrontend.model.CanvasElement
 import com.example.doodlefrontend.model.DoodleFont
+import com.example.doodlefrontend.model.DoodlePayload
 import com.example.doodlefrontend.model.ElementType
 import com.example.doodlefrontend.model.StickerPayload
 import com.example.doodlefrontend.model.TextPayload
@@ -34,11 +35,7 @@ import javax.inject.Singleton
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-/**
- * Standalone offscreen Android [Canvas] renderer for [CanvasElement] scenes.
- * Produces transparent `ARGB_8888` bitmaps clamped to `[64..512]` for Glance `RemoteViews`
- * or up to [EXPORT_SIDE_PX] (`800px`) for crisp PNG exports.
- */
+
 @Singleton
 class DoodleSceneRenderer @Inject constructor(
     @param:ApplicationContext private val context: Context
@@ -62,6 +59,7 @@ class DoodleSceneRenderer @Inject constructor(
                     ElementType.STICKER -> element.sticker?.let {
                         drawSticker(canvas, it, safeSide, element.transform.scale)
                     }
+                    ElementType.DOODLE -> element.doodle?.let { drawDoodle(canvas, it, safeSide) }
                     ElementType.UNKNOWN -> Unit
                 }
             }
@@ -69,10 +67,7 @@ class DoodleSceneRenderer @Inject constructor(
         return bitmap
     }
 
-    /**
-     * Renders [elements] to a transparent PNG at [EXPORT_SIDE_PX], automatically falling back
-     * to [MAX_SIDE_PX] if a dense photo sticker exceeds [maxBytes].
-     */
+
     fun renderToPngBytes(
         elements: List<CanvasElement>,
         maxBytes: Int = DEFAULT_MAX_PNG_BYTES
@@ -135,6 +130,43 @@ class DoodleSceneRenderer @Inject constructor(
         canvas.withSave {
             canvas.translate(-layout.width / 2f, -layout.height / 2f)
             layout.draw(canvas)
+        }
+    }
+
+    private fun drawDoodle(canvas: Canvas, doodle: DoodlePayload, sidePx: Int) {
+        if (doodle.strokes.isEmpty()) return
+        val frameSide = doodle.baseWidthFraction * sidePx
+        val halfSide = frameSide / 2f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+
+        doodle.strokes.forEach { stroke ->
+            if (stroke.points.isEmpty()) return@forEach
+            val strokePx = (stroke.strokeWidthFraction * frameSide).coerceAtLeast(1f)
+            paint.color = DoodleColorUtils.parseColor(stroke.colorHex, Color.Black).toArgb()
+            if (stroke.points.size == 1) {
+                val p = stroke.points.first()
+                paint.style = Paint.Style.FILL
+                canvas.drawCircle(
+                    p.x * frameSide - halfSide,
+                    p.y * frameSide - halfSide,
+                    strokePx / 2f,
+                    paint
+                )
+            } else {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = strokePx
+                val path = android.graphics.Path()
+                val first = stroke.points.first()
+                path.moveTo(first.x * frameSide - halfSide, first.y * frameSide - halfSide)
+                for (i in 1 until stroke.points.size) {
+                    val p = stroke.points[i]
+                    path.lineTo(p.x * frameSide - halfSide, p.y * frameSide - halfSide)
+                }
+                canvas.drawPath(path, paint)
+            }
         }
     }
 

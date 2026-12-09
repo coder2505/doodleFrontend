@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil.ImageLoader
 import com.example.doodlefrontend.model.DoodleFont
+import com.example.doodlefrontend.model.DoodleStroke
 import com.example.doodlefrontend.model.EditorStateReducer
 import com.example.doodlefrontend.model.EditorUiState
 import com.example.doodlefrontend.model.ElementType
@@ -93,9 +94,37 @@ class UpdateTextViewModel @Inject constructor(
         _editorState.update { EditorStateReducer.finishGesture(it, isCleanTap, dropInTrash) }
     }
 
-    fun addTextElement() {
+    fun addTextElement(xNorm: Float = 0.5f, yNorm: Float = 0.5f) {
         hasLocalEdits = true
-        _editorState.update { EditorStateReducer.addTextElement(it) }
+        _editorState.update { EditorStateReducer.addTextElement(it, xNorm, yNorm) }
+    }
+
+    fun addDoodleElement(xNorm: Float = 0.5f, yNorm: Float = 0.5f) {
+        hasLocalEdits = true
+        _editorState.update { EditorStateReducer.addDoodleElement(it, xNorm, yNorm) }
+    }
+
+    fun startEditingDoodle(id: String) {
+        _editorState.update { EditorStateReducer.startEditingDoodle(it, id) }
+    }
+
+    fun addDoodleStroke(stroke: DoodleStroke) {
+        hasLocalEdits = true
+        _editorState.update { EditorStateReducer.addDoodleStroke(it, stroke) }
+    }
+
+    fun undoDoodleStroke() {
+        hasLocalEdits = true
+        _editorState.update { EditorStateReducer.undoDoodleStroke(it) }
+    }
+
+    fun clearDoodleStrokes() {
+        hasLocalEdits = true
+        _editorState.update { EditorStateReducer.clearDoodleStrokes(it) }
+    }
+
+    fun finishEditingDoodle() {
+        _editorState.update { EditorStateReducer.finishEditingDoodle(it) }
     }
 
     fun startEditingText(id: String) {
@@ -297,17 +326,22 @@ class UpdateTextViewModel @Inject constructor(
         if (_isUpdating.value) return
 
         viewModelScope.launch {
-            val cleanState = EditorStateReducer.finishEditingSticker(
-                EditorStateReducer.finishEditingText(_editorState.value)
+            val cleanState = EditorStateReducer.finishEditingDoodle(
+                EditorStateReducer.finishEditingSticker(
+                    EditorStateReducer.finishEditingText(_editorState.value)
+                )
             )
             _editorState.value = cleanState
 
             val hasRenderableContent = cleanState.elements.any { element ->
                 (element.type == ElementType.TEXT && element.text?.content?.isNotBlank() == true) ||
-                    (element.type == ElementType.STICKER && element.sticker != null)
+                    (element.type == ElementType.STICKER && element.sticker != null) ||
+                    (element.type == ElementType.DOODLE && element.doodle?.strokes?.isNotEmpty() == true)
             }
             if (!hasRenderableContent) {
-                sharedFlowUpdateName.emit(HomeScreen.ShowSnackBar("Add text or a sticker before saving"))
+                sharedFlowUpdateName.emit(
+                    HomeScreen.ShowSnackBar("Add text, a doodle, or a sticker before saving")
+                )
                 return@launch
             }
 

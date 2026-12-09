@@ -25,6 +25,7 @@ import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.yellow
 
 enum class UpdateTextTab(val label: String) {
+    DOODLE("Doodle"),
     TEXT("Text"),
     STICKERS("Stickers"),
     BACKGROUND("Background")
@@ -58,8 +59,14 @@ fun UpdateTextSegmentedButton(
                 icon = {},
                 label = {
                     when (tab) {
-                        UpdateTextTab.TEXT -> Image(
+                        UpdateTextTab.DOODLE -> Image(
                             painter = painterResource(R.drawable.edittext),
+                            contentDescription = tab.label,
+                            modifier = Modifier.size(22.dp)
+                        )
+
+                        UpdateTextTab.TEXT -> Image(
+                            painter = painterResource(R.drawable.doodletext),
                             contentDescription = tab.label,
                             modifier = Modifier.size(22.dp)
                         )

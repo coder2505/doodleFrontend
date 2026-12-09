@@ -5,6 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -53,6 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.doodlefrontend.model.CanvasElement
 import com.example.doodlefrontend.model.DoodleFont
+import com.example.doodlefrontend.model.DoodlePayload
 import com.example.doodlefrontend.model.EditorStateReducer
 import com.example.doodlefrontend.model.EditorUiState
 import com.example.doodlefrontend.model.ElementType
@@ -69,6 +71,7 @@ fun PreviewWidget(
     onElementPointerDown: (String) -> Unit,
     onTransformActive: (dxNorm: Float, dyNorm: Float, zoom: Float, rotationDegDelta: Float) -> Unit,
     onGestureEnd: (isCleanTap: Boolean, dropInTrash: Boolean) -> Unit,
+    onCanvasTap: (xNorm: Float, yNorm: Float) -> Unit = { _, _ -> },
     getCachedStickerBitmap: (String) -> ImageBitmap?,
     loadStickerBitmap: suspend (String) -> ImageBitmap?,
     isDropTargetHovered: Boolean = false,
@@ -78,6 +81,7 @@ fun PreviewWidget(
     val currentView = LocalView.current
     var canvasSizePx by remember { mutableIntStateOf(0) }
     var isHoveringTrash by remember { mutableStateOf(false) }
+    val gestureHitElement = remember { BooleanArray(1) }
 
     val latestCanvasSizePx by rememberUpdatedState(canvasSizePx)
     val latestElements by rememberUpdatedState(uiState.elements)
@@ -85,6 +89,7 @@ fun PreviewWidget(
     val latestOnElementDown by rememberUpdatedState(onElementPointerDown)
     val latestOnTransformActive by rememberUpdatedState(onTransformActive)
     val latestOnGestureEnd by rememberUpdatedState(onGestureEnd)
+    val latestOnCanvasTap by rememberUpdatedState(onCanvasTap)
 
     val canvasShape = RoundedCornerShape(16.dp)
     val backgroundColor = DoodleColorUtils.parseColor(uiState.backgroundColor, Color.White)
@@ -123,6 +128,7 @@ fun PreviewWidget(
                         requireUnconsumed = false,
                         pass = PointerEventPass.Initial
                     )
+                    gestureHitElement[0] = false
                     val downPosition = down.position
                     val downPointerId = down.id
                     val touchSlop = viewConfiguration.touchSlop
@@ -167,7 +173,17 @@ fun PreviewWidget(
                     } while (event.changes.any { it.pressed })
 
                     isHoveringTrash = false
-                    latestOnGestureEnd(!hadMultiTouch && !exceededSlop, wasHoveringTrash)
+                    val isCleanTap = !hadMultiTouch && !exceededSlop
+                    val hitElement = gestureHitElement[0] || latestActiveId != null
+                    gestureHitElement[0] = false
+                    val side = latestCanvasSizePx
+                    if (isCleanTap && !hitElement && side > 0) {
+                        val normX = (downPosition.x / side.toFloat()).coerceIn(0.05f, 0.95f)
+                        val normY = (downPosition.y / side.toFloat()).coerceIn(0.05f, 0.95f)
+                        latestOnCanvasTap(normX, normY)
+                    } else {
+                        latestOnGestureEnd(isCleanTap, wasHoveringTrash)
+                    }
                 }
             },
         contentAlignment = Alignment.Center
@@ -175,11 +191,17 @@ fun PreviewWidget(
         if (canvasSizePx > 0) {
             uiState.elements.forEach { element ->
                 key(element.id) {
-                    if (element.id != uiState.editingTextId && element.id != uiState.editingStickerId) {
+                    if (element.id != uiState.editingTextId &&
+                        element.id != uiState.editingStickerId &&
+                        element.id != uiState.editingDoodleId
+                    ) {
                         CanvasElementView(
                             element = element,
                             canvasSizePx = canvasSizePx,
-                            onPointerDown = { latestOnElementDown(element.id) },
+                            onPointerDown = {
+                                gestureHitElement[0] = true
+                                latestOnElementDown(element.id)
+                            },
                             getCachedStickerBitmap = getCachedStickerBitmap,
                             loadStickerBitmap = loadStickerBitmap
                         )
@@ -262,6 +284,9 @@ private fun CanvasElementView(
                     loadStickerBitmap = loadStickerBitmap
                 )
             }
+            ElementType.DOODLE -> element.doodle?.let { doodlePayload ->
+                CanvasDoodleElement(doodle = doodlePayload, canvasSizePx = canvasSizePx)
+            }
             ElementType.UNKNOWN -> Unit
         }
     }
@@ -330,6 +355,20 @@ private fun CanvasStickerElement(
     )
 }
 
+@Composable
+private fun CanvasDoodleElement(
+    doodle: DoodlePayload,
+    canvasSizePx: Int
+) {
+    if (doodle.strokes.isEmpty()) return
+    val density = LocalDensity.current
+    val frameSidePx = doodle.baseWidthFraction * canvasSizePx
+
+    Canvas(modifier = Modifier.size(with(density) { frameSidePx.toDp() })) {
+        drawDoodleStrokes(doodle.strokes)
+    }
+}
+
 /**
  * Read-only square preview of a [CanvasElement] scene, shared with `HomeScreen`.
  */
@@ -378,6 +417,9 @@ fun DoodleScenePreview(
                                     getCachedStickerBitmap = getCachedStickerBitmap,
                                     loadStickerBitmap = loadStickerBitmap
                                 )
+                            }
+                            ElementType.DOODLE -> element.doodle?.let { doodlePayload ->
+                                CanvasDoodleElement(doodle = doodlePayload, canvasSizePx = canvasSizePx)
                             }
                             ElementType.UNKNOWN -> Unit
                         }
