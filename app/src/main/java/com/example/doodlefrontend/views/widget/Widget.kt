@@ -3,6 +3,8 @@ package com.example.doodlefrontend.views.widget
 import android.content.ComponentName
 import android.content.Context
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -34,7 +36,6 @@ class Widget @Inject constructor() : GlanceAppWidget() {
     @InstallIn(SingletonComponent::class)
     interface WidgetEntryPoint {
         fun daoRoom(): DAO_Room
-        fun doodleSceneRenderer(): DoodleSceneRenderer
         fun doodleImageCache(): DoodleImageCache
     }
 
@@ -71,19 +72,18 @@ class Widget @Inject constructor() : GlanceAppWidget() {
             }
         }
 
-        val roomId = initialPrefs[ROOM_ID] ?: room?.roomCode ?: -1
-        val resolvedRoomName = initialPrefs[KEY_ROOM_NAME] ?: room?.roomName ?: ""
-        val resolvedBitmapHash = initialPrefs[KEY_BITMAP_HASH] ?: room?.bitmapHash
-        val doodleBitmap = if (!resolvedBitmapHash.isNullOrBlank() && resolvedRoomName.isNotBlank()) {
+        val initialRoomName = initialPrefs[KEY_ROOM_NAME] ?: room?.roomName ?: ""
+        val initialBitmapHash = initialPrefs[KEY_BITMAP_HASH] ?: room?.bitmapHash
+        val initialBitmap = if (!initialBitmapHash.isNullOrBlank() && initialRoomName.isNotBlank()) {
             doodleImageCache.loadBitmap(
-                roomName = resolvedRoomName,
-                bitmapHash = resolvedBitmapHash,
+                roomName = initialRoomName,
+                bitmapHash = initialBitmapHash,
                 maxSidePx = DoodleSceneRenderer.MAX_SIDE_PX
             )
         } else {
             null
         }
-        Log.d("DoodleWidget", "provideGlance room=$resolvedRoomName hash=$resolvedBitmapHash bitmapLoaded=${doodleBitmap != null}")
+        Log.d("DoodleWidget", "provideGlance init room=$initialRoomName hash=$initialBitmapHash bitmapLoaded=${initialBitmap != null}")
 
         provideContent {
             val componentName = ComponentName(
@@ -92,16 +92,39 @@ class Widget @Inject constructor() : GlanceAppWidget() {
             )
 
             val prefs = currentState<Preferences>()
+            val resolvedRoomId = prefs[ROOM_ID] ?: room?.roomCode ?: -1L
+            val resolvedRoomName = prefs[KEY_ROOM_NAME] ?: room?.roomName ?: ""
+            val resolvedBitmapHash = prefs[KEY_BITMAP_HASH] ?: room?.bitmapHash
+            val renderVersion = prefs[KEY_RENDER_VERSION] ?: 0L
             val backgroundColor = prefs[KEY_BACKGROUND_COLOR]
                 ?: room?.backgroundColor
                 ?: DoodleColorUtils.DEFAULT_WIDGET_COLOR
 
+            // Load bitmap inside provideContent so active Glance sessions update immediately on widget.update().
+            val doodleBitmap by produceState(
+                initialValue = initialBitmap,
+                key1 = resolvedRoomName,
+                key2 = resolvedBitmapHash,
+                key3 = renderVersion
+            ) {
+                value = when {
+                    resolvedBitmapHash.isNullOrBlank() || resolvedRoomName.isBlank() -> null
+                    resolvedRoomName == initialRoomName &&
+                        resolvedBitmapHash == initialBitmapHash &&
+                        initialBitmap != null -> initialBitmap
+                    else -> doodleImageCache.loadBitmap(
+                        roomName = resolvedRoomName,
+                        bitmapHash = resolvedBitmapHash,
+                        maxSidePx = DoodleSceneRenderer.MAX_SIDE_PX
+                    )
+                }
+            }
 
             WidgetContent(
                 componentName = componentName,
                 backgroundColorHex = backgroundColor,
                 doodleBitmap = doodleBitmap,
-                roomCode = roomId
+                roomCode = resolvedRoomId
             )
         }
     }

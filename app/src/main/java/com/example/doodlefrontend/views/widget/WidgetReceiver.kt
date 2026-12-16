@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.doodlefrontend.services.GetTextWorkManager
@@ -28,6 +29,14 @@ class WidgetReceiver : GlanceAppWidgetReceiver() {
 
     private fun enqueueWork(context: Context) {
         val request = OneTimeWorkRequestBuilder<GetTextWorkManager>().build()
-        WorkManager.getInstance(context).enqueue(request)
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            WIDGET_SYNC_WORK_NAME,
+            ExistingWorkPolicy.KEEP,
+            request
+        )
+    }
+
+    companion object {
+        private const val WIDGET_SYNC_WORK_NAME = "widget_sync_work"
     }
 }

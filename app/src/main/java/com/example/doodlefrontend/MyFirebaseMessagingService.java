@@ -28,12 +28,24 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
     @Override
     public void onRegistered(@NonNull String installationId) {
         super.onRegistered(installationId);
-        Log.d("FCM", "onRegistered received");
+        handleRegisteredToken(installationId);
+    }
+
+    @Override
+    public void onNewToken(@NonNull String token) {
+        super.onNewToken(token);
+        handleRegisteredToken(token);
+    }
+
+    private void handleRegisteredToken(@NonNull String token) {
+        Log.d("FCM", "FCM registration token received");
         MessagingServiceEntryPoint entryPoint = EntryPoints.get(
                 getApplicationContext(),
                 MessagingServiceEntryPoint.class
         );
-        entryPoint.fcmTokenRepository().syncIfNeededBlocking(installationId);
+        FcmTokenRepository repo = entryPoint.fcmTokenRepository();
+        repo.onTokenRegistered(token);
+        repo.syncIfNeededBlocking(token);
     }
 
     @Override

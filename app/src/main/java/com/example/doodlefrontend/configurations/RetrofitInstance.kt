@@ -38,7 +38,29 @@ class RetrofitInstance @Inject constructor(
             .create(BackendApiService::class.java)
     }
 
+    private val refreshApiService: BackendApiService by lazy {
+        val refreshClient = OkHttpClient.Builder()
+            .connectTimeout(60, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .build()
+
+        Retrofit.Builder()
+            .addConverterFactory(ScalarsConverterFactory.create())
+            .addConverterFactory(GsonConverterFactory.create())
+            .baseUrl(BASE_URL)
+            .client(refreshClient)
+            .build()
+            .create(BackendApiService::class.java)
+    }
+
     fun getInstance(): BackendApiService = apiService
+
+    /**
+     * Dedicated API client without auth/refresh interceptors so token refresh never deadlocks
+     * behind blocked requests sharing the main OkHttp dispatcher.
+     */
+    fun getRefreshApi(): BackendApiService = refreshApiService
 
 
 }

@@ -2,7 +2,6 @@ package com.example.doodlefrontend.network
 
 import android.util.Log
 import com.example.doodlefrontend.repository.RefreshTokenRepository
-import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.Response
 import javax.inject.Inject
@@ -22,13 +21,12 @@ class RefreshInterceptor @Inject constructor(
 
         val response = chain.proceed(originalRequest)
 
-        if (response.code == 401 || response.code == 500) {
+        if (response.code == 401) {
+            val failedToken = originalRequest.header("Authorization")
+                ?.removePrefix("Bearer ")
+                ?.trim()
 
-            val newAccessToken: String
-
-            runBlocking {
-                newAccessToken = refreshTokenRepository.refresh()
-            }
+            val newAccessToken = refreshTokenRepository.refreshBlocking(failedToken)
 
             if (newAccessToken != "ERROR") {
                 response.close()
@@ -37,7 +35,7 @@ class RefreshInterceptor @Inject constructor(
                     .header("Authorization", "Bearer $newAccessToken")
                     .build()
 
-                Log.d("Refresh Interceptor", "intercepted, new access Token $newAccessToken")
+                runCatching { Log.d("Refresh Interceptor", "intercepted, refreshed access token") }
 
                 return chain.proceed(newRequest)
             }
