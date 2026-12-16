@@ -5,6 +5,10 @@ import androidx.compose.ui.graphics.toArgb
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
 
 data class CanvasElement(
     val id: String = UUID.randomUUID().toString(),
@@ -159,6 +163,7 @@ object EditorStateReducer {
     const val MIN_SCALE = 0.25f
     const val MAX_SCALE = 5.0f
     const val TRASH_Y_THRESHOLD = 0.88f
+    const val MIN_DOODLE_FRAME_FRACTION = 0.10f
 
     fun seedFromRoom(room: UserRoomEntity?): EditorUiState {
         if (room == null) return EditorUiState()
@@ -289,14 +294,106 @@ object EditorStateReducer {
         )
     }
 
-    private fun updateEditingDoodle(
+    /**
+     * Maps a [ElementType.DOODLE] element's strokes from element-local `[0..1]` space into
+     * normalized `[0..1]` canvas coordinates using its transform and [DoodlePayload.baseWidthFraction].
+     */
+    fun toCanvasSpaceStrokes(element: CanvasElement): List<DoodleStroke> {
+        val doodle = element.doodle ?: return emptyList()
+        if (doodle.strokes.isEmpty()) return emptyList()
+        val frameScale = doodle.baseWidthFraction * element.transform.scale
+        if (!frameScale.isFinite() || frameScale <= 0f) return emptyList()
+
+        val rad = Math.toRadians(element.transform.rotationDeg.toDouble())
+        val cosRot = cos(rad).toFloat()
+        val sinRot = sin(rad).toFloat()
+        val tx = element.transform.x
+        val ty = element.transform.y
+
+        return doodle.strokes.map { stroke ->
+            val mappedPoints = stroke.points.map { point ->
+                val dx = (point.x - 0.5f) * frameScale
+                val dy = (point.y - 0.5f) * frameScale
+                DoodlePoint(
+                    x = tx + (dx * cosRot - dy * sinRot),
+                    y = ty + (dx * sinRot + dy * cosRot)
+                )
+            }
+            stroke.copy(
+                points = mappedPoints,
+                strokeWidthFraction = (stroke.strokeWidthFraction * frameScale).coerceAtLeast(0.001f)
+            )
+        }
+    }
+
+    /**
+     * Fits normalized canvas-space strokes into a tight axis-aligned square [DoodlePayload]
+     * and matching centered [Transform] so strokes render at the exact drawn location and width.
+     */
+    fun fitDoodleToCanvasStrokes(canvasStrokes: List<DoodleStroke>): Pair<Transform, DoodlePayload> {
+        if (canvasStrokes.isEmpty()) {
+            return Transform(x = 0.5f, y = 0.5f, scale = 1f, rotationDeg = 0f) to DoodlePayload()
+        }
+
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+
+        canvasStrokes.forEach { stroke ->
+            val halfStroke = stroke.strokeWidthFraction / 2f
+            stroke.points.forEach { point ->
+                minX = min(minX, point.x - halfStroke)
+                maxX = max(maxX, point.x + halfStroke)
+                minY = min(minY, point.y - halfStroke)
+                maxY = max(maxY, point.y + halfStroke)
+            }
+        }
+
+        if (!minX.isFinite() || !maxX.isFinite() || !minY.isFinite() || !maxY.isFinite()) {
+            return Transform(x = 0.5f, y = 0.5f, scale = 1f, rotationDeg = 0f) to DoodlePayload()
+        }
+
+        val centerX = (minX + maxX) / 2f
+        val centerY = (minY + maxY) / 2f
+        val frameSide = max(maxX - minX, maxY - minY).coerceAtLeast(MIN_DOODLE_FRAME_FRACTION)
+
+        val fittedStrokes = canvasStrokes.map { stroke ->
+            stroke.copy(
+                points = stroke.points.map { point ->
+                    DoodlePoint(
+                        x = (point.x - centerX) / frameSide + 0.5f,
+                        y = (point.y - centerY) / frameSide + 0.5f
+                    )
+                },
+                strokeWidthFraction = (stroke.strokeWidthFraction / frameSide).coerceAtLeast(0.001f)
+            )
+        }
+
+        return Transform(
+            x = centerX,
+            y = centerY,
+            scale = 1f,
+            rotationDeg = 0f
+        ) to DoodlePayload(
+            strokes = fittedStrokes,
+            baseWidthFraction = frameSide
+        )
+    }
+
+    private fun updateEditingDoodleCanvasStrokes(
         state: EditorUiState,
-        transform: (DoodlePayload) -> DoodlePayload
+        transformStrokes: (List<DoodleStroke>) -> List<DoodleStroke>
     ): EditorUiState {
         val editingId = state.editingDoodleId ?: return state
         val updated = state.elements.map { element ->
             if (element.id == editingId && element.doodle != null) {
-                element.copy(doodle = transform(element.doodle))
+                val nextCanvasStrokes = transformStrokes(toCanvasSpaceStrokes(element))
+                val (fittedTransform, fittedPayload) = fitDoodleToCanvasStrokes(nextCanvasStrokes)
+                element.copy(
+                    transform = fittedTransform,
+                    doodle = fittedPayload
+                )
             } else {
                 element
             }
@@ -306,16 +403,16 @@ object EditorStateReducer {
 
     fun addDoodleStroke(state: EditorUiState, stroke: DoodleStroke): EditorUiState {
         if (stroke.points.isEmpty()) return state
-        return updateEditingDoodle(state) { it.copy(strokes = it.strokes + stroke) }
+        return updateEditingDoodleCanvasStrokes(state) { it + stroke }
     }
 
     fun undoDoodleStroke(state: EditorUiState): EditorUiState =
-        updateEditingDoodle(state) { doodle ->
-            if (doodle.strokes.isEmpty()) doodle else doodle.copy(strokes = doodle.strokes.dropLast(1))
+        updateEditingDoodleCanvasStrokes(state) { strokes ->
+            if (strokes.isEmpty()) strokes else strokes.dropLast(1)
         }
 
     fun clearDoodleStrokes(state: EditorUiState): EditorUiState =
-        updateEditingDoodle(state) { it.copy(strokes = emptyList()) }
+        updateEditingDoodleCanvasStrokes(state) { emptyList() }
 
     fun finishEditingDoodle(state: EditorUiState): EditorUiState {
         val editingId = state.editingDoodleId ?: return state

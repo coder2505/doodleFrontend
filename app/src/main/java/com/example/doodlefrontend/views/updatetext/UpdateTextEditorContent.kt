@@ -14,6 +14,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.example.doodlefrontend.model.CanvasElement
 import com.example.doodlefrontend.model.DoodleFont
 import com.example.doodlefrontend.model.DoodleStroke
+import com.example.doodlefrontend.model.EditorStateReducer
 import com.example.doodlefrontend.model.EditorUiState
 import com.example.doodlefrontend.model.ElementType
 import com.example.doodlefrontend.model.StickerFrame
@@ -121,6 +123,17 @@ fun UpdateTextEditorContent(
     val isHoveringDropTarget = draggingSticker?.let { drag ->
         canvasBoundsInRoot?.contains(drag.rootPosition) == true
     } ?: false
+    val previewBoundsInOverlay = remember(canvasBoundsInRoot, rootBoundsInRoot) {
+        val canvas = canvasBoundsInRoot ?: return@remember null
+        val rootTopLeft = rootBoundsInRoot?.topLeft ?: Offset.Zero
+        canvas.translate(-rootTopLeft.x, -rootTopLeft.y)
+    }
+
+    LaunchedEffect(editingDoodleElement?.id) {
+        if (editingDoodleElement != null && scrollState.value != 0) {
+            scrollState.animateScrollTo(0)
+        }
+    }
 
     DoodleFrontendTheme {
         Box(
@@ -141,7 +154,9 @@ fun UpdateTextEditorContent(
                         .padding(horizontal = 8.dp)
                         .verticalScroll(
                             state = scrollState,
-                            enabled = uiState.activeElementId == null && draggingSticker == null
+                            enabled = uiState.activeElementId == null &&
+                                draggingSticker == null &&
+                                uiState.editingDoodleId == null
                         )
                 ) {
                     Header(
@@ -249,14 +264,18 @@ fun UpdateTextEditorContent(
                     onFinishEditing = actions.onFinishEditingText
                 )
             } else if (editingDoodleElement?.doodle != null) {
+                val canvasStrokes = remember(editingDoodleElement) {
+                    EditorStateReducer.toCanvasSpaceStrokes(editingDoodleElement)
+                }
                 DoodleEditorOverlay(
                     elementId = editingDoodleElement.id,
-                    doodlePayload = editingDoodleElement.doodle,
+                    strokes = canvasStrokes,
                     backgroundColorHex = uiState.backgroundColor,
                     onAddStroke = actions.onAddDoodleStroke,
                     onUndoStroke = actions.onUndoDoodleStroke,
                     onClearStrokes = actions.onClearDoodleStrokes,
-                    onFinishEditing = actions.onFinishEditingDoodle
+                    onFinishEditing = actions.onFinishEditingDoodle,
+                    previewBoundsInOverlay = previewBoundsInOverlay
                 )
             } else {
                 val editingSticker = editingStickerElement?.sticker
