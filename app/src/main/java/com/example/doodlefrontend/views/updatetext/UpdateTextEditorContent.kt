@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.doodlefrontend.model.CanvasElement
@@ -62,9 +64,10 @@ data class UpdateTextEditorActions(
     val onEditingSizeSelected: (String) -> Unit = {},
     val onEditingColorSelected: (String) -> Unit = {},
     val onFinishEditingText: () -> Unit = {},
-    val onAddDoodleAt: (xNorm: Float, yNorm: Float) -> Unit = { _, _ -> },
+    val onOpenDoodleAt: (xNorm: Float, yNorm: Float) -> Unit = { _, _ -> },
     val onEditDoodleClick: (String) -> Unit = {},
     val onAddDoodleStroke: (DoodleStroke) -> Unit = {},
+    val onEraseDoodle: (List<DoodleStroke>) -> Unit = {},
     val onUndoDoodleStroke: () -> Unit = {},
     val onClearDoodleStrokes: () -> Unit = {},
     val onFinishEditingDoodle: () -> Unit = {},
@@ -107,7 +110,7 @@ fun UpdateTextEditorContent(
         uiState.elements.filter { it.type == ElementType.TEXT }
     }
     val doodleElements = remember(uiState.elements) {
-        uiState.elements.filter { it.type == ElementType.DOODLE }
+        uiState.elements.filter { it.doodle?.strokes?.isNotEmpty() == true }
     }
     val editingElement = uiState.editingTextId?.let { id ->
         uiState.elements.firstOrNull { it.id == id && it.type == ElementType.TEXT }
@@ -131,10 +134,11 @@ fun UpdateTextEditorContent(
     }
 
     var hasAutoOpenedDoodle by rememberSaveable { mutableStateOf(false) }
+    var hasSeenDrawHint by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!hasAutoOpenedDoodle) {
             hasAutoOpenedDoodle = true
-            actions.onAddDoodleAt(0.5f, 0.5f)
+            actions.onOpenDoodleAt(0.5f, 0.5f)
         }
     }
 
@@ -168,10 +172,18 @@ fun UpdateTextEditorContent(
                                 uiState.editingDoodleId == null
                         )
                 ) {
-                    Header(
-                        isLoading = isUpdating,
-                        onDoneClick = actions.onDoneClick
-                    )
+                    Box(
+                        modifier = if (editingDoodleElement != null) {
+                            Modifier.alpha(0f).clearAndSetSemantics {}
+                        } else {
+                            Modifier
+                        }
+                    ) {
+                        Header(
+                            isLoading = isUpdating,
+                            onDoneClick = actions.onDoneClick
+                        )
+                    }
                     Spacer(Modifier.height(16.dp))
                     PreviewWidget(
                         uiState = uiState,
@@ -181,7 +193,7 @@ fun UpdateTextEditorContent(
                         onCanvasTap = { xNorm, yNorm ->
                             when (selectedTab) {
                                 UpdateTextTab.TEXT -> actions.onAddTextAt(xNorm, yNorm)
-                                UpdateTextTab.DOODLE -> actions.onAddDoodleAt(xNorm, yNorm)
+                                UpdateTextTab.DOODLE -> actions.onOpenDoodleAt(xNorm, yNorm)
                                 UpdateTextTab.STICKERS, UpdateTextTab.BACKGROUND -> Unit
                             }
                         },
@@ -195,7 +207,7 @@ fun UpdateTextEditorContent(
                         selectedTab = selectedTab,
                         onTabSelected = { tab ->
                             selectedTab = tab
-                            if (tab == UpdateTextTab.DOODLE) actions.onAddDoodleAt(0.5f, 0.5f)
+                            if (tab == UpdateTextTab.DOODLE) actions.onOpenDoodleAt(0.5f, 0.5f)
                         }
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -282,11 +294,18 @@ fun UpdateTextEditorContent(
                 DoodleEditorOverlay(
                     elementId = editingDoodleElement.id,
                     strokes = canvasStrokes,
+                    canUndo = uiState.doodleUndoStack.isNotEmpty(),
                     backgroundColorHex = uiState.backgroundColor,
                     onAddStroke = actions.onAddDoodleStroke,
+                    onErase = actions.onEraseDoodle,
                     onUndoStroke = actions.onUndoDoodleStroke,
                     onClearStrokes = actions.onClearDoodleStrokes,
-                    onFinishEditing = actions.onFinishEditingDoodle,
+                    onFinishEditing = {
+                        hasSeenDrawHint = true
+                        actions.onFinishEditingDoodle()
+                    },
+                    showDrawHint = !hasSeenDrawHint,
+                    onDrawHintSeen = { hasSeenDrawHint = true },
                     previewBoundsInOverlay = previewBoundsInOverlay
                 )
             } else {

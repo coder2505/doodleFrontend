@@ -154,7 +154,8 @@ data class EditorUiState(
     val activeElementId: String? = null,
     val editingTextId: String? = null,
     val editingStickerId: String? = null,
-    val editingDoodleId: String? = null
+    val editingDoodleId: String? = null,
+    val doodleUndoStack: List<List<DoodleStroke>> = emptyList()
 )
 
 
@@ -164,6 +165,7 @@ object EditorStateReducer {
     const val MAX_SCALE = 5.0f
     const val TRASH_Y_THRESHOLD = 0.88f
     const val MIN_DOODLE_FRAME_FRACTION = 0.10f
+    private const val MAX_DOODLE_UNDO_STEPS = 50
 
     fun seedFromRoom(room: UserRoomEntity?): EditorUiState {
         if (room == null) return EditorUiState()
@@ -212,7 +214,11 @@ object EditorStateReducer {
                 )
             }
         }
-        return state.copy(elements = updated)
+        val movesDoodle = state.elements.any { it.id == activeId && it.type == ElementType.DOODLE }
+        return state.copy(
+            elements = updated,
+            doodleUndoStack = if (movesDoodle) emptyList() else state.doodleUndoStack
+        )
     }
 
     fun finishGesture(
@@ -263,11 +269,14 @@ object EditorStateReducer {
         )
     }
 
-    fun addDoodleElement(
+    fun openDoodle(
         state: EditorUiState,
         xNorm: Float = 0.5f,
         yNorm: Float = 0.5f
     ): EditorUiState {
+        state.elements.lastOrNull { it.type == ElementType.DOODLE }?.let { existing ->
+            return startEditingDoodle(state, existing.id)
+        }
         val element = CanvasElement(
             type = ElementType.DOODLE,
             transform = Transform(
@@ -279,7 +288,8 @@ object EditorStateReducer {
         return state.copy(
             elements = state.elements + element,
             activeElementId = null,
-            editingDoodleId = element.id
+            editingDoodleId = element.id,
+            doodleUndoStack = emptyList()
         )
     }
 
@@ -381,15 +391,20 @@ object EditorStateReducer {
         )
     }
 
-    private fun updateEditingDoodleCanvasStrokes(
+    private fun editingDoodleCanvasStrokes(state: EditorUiState): List<DoodleStroke> =
+        state.elements.firstOrNull { it.id == state.editingDoodleId }
+            ?.let { toCanvasSpaceStrokes(it) }
+            .orEmpty()
+
+    private fun setEditingDoodleCanvasStrokes(
         state: EditorUiState,
-        transformStrokes: (List<DoodleStroke>) -> List<DoodleStroke>
+        canvasStrokes: List<DoodleStroke>,
+        undoStack: List<List<DoodleStroke>>
     ): EditorUiState {
         val editingId = state.editingDoodleId ?: return state
         val updated = state.elements.map { element ->
             if (element.id == editingId && element.doodle != null) {
-                val nextCanvasStrokes = transformStrokes(toCanvasSpaceStrokes(element))
-                val (fittedTransform, fittedPayload) = fitDoodleToCanvasStrokes(nextCanvasStrokes)
+                val (fittedTransform, fittedPayload) = fitDoodleToCanvasStrokes(canvasStrokes)
                 element.copy(
                     transform = fittedTransform,
                     doodle = fittedPayload
@@ -398,21 +413,35 @@ object EditorStateReducer {
                 element
             }
         }
-        return state.copy(elements = updated)
+        return state.copy(elements = updated, doodleUndoStack = undoStack)
+    }
+
+    fun replaceDoodleStrokes(state: EditorUiState, canvasStrokes: List<DoodleStroke>): EditorUiState {
+        val current = editingDoodleCanvasStrokes(state)
+        if (current == canvasStrokes) return state
+        return setEditingDoodleCanvasStrokes(
+            state = state,
+            canvasStrokes = canvasStrokes,
+            undoStack = (state.doodleUndoStack + listOf(current)).takeLast(MAX_DOODLE_UNDO_STEPS)
+        )
     }
 
     fun addDoodleStroke(state: EditorUiState, stroke: DoodleStroke): EditorUiState {
         if (stroke.points.isEmpty()) return state
-        return updateEditingDoodleCanvasStrokes(state) { it + stroke }
+        return replaceDoodleStrokes(state, editingDoodleCanvasStrokes(state) + stroke)
     }
 
-    fun undoDoodleStroke(state: EditorUiState): EditorUiState =
-        updateEditingDoodleCanvasStrokes(state) { strokes ->
-            if (strokes.isEmpty()) strokes else strokes.dropLast(1)
-        }
+    fun undoDoodleStroke(state: EditorUiState): EditorUiState {
+        val previous = state.doodleUndoStack.lastOrNull() ?: return state
+        return setEditingDoodleCanvasStrokes(
+            state = state,
+            canvasStrokes = previous,
+            undoStack = state.doodleUndoStack.dropLast(1)
+        )
+    }
 
     fun clearDoodleStrokes(state: EditorUiState): EditorUiState =
-        updateEditingDoodleCanvasStrokes(state) { emptyList() }
+        replaceDoodleStrokes(state, emptyList())
 
     fun finishEditingDoodle(state: EditorUiState): EditorUiState {
         val editingId = state.editingDoodleId ?: return state

@@ -1,11 +1,9 @@
 package com.example.doodlefrontend.views.updatetext
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,8 +35,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -52,6 +52,7 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.doodlefrontend.R
 import com.example.doodlefrontend.model.DoodleBrushSize
+import com.example.doodlefrontend.model.DoodleEraser
 import com.example.doodlefrontend.model.DoodlePoint
 import com.example.doodlefrontend.model.DoodleStroke
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
@@ -96,11 +98,15 @@ fun DoodleEditorOverlay(
     strokes: List<DoodleStroke>,
     backgroundColorHex: String,
     onAddStroke: (DoodleStroke) -> Unit,
+    onErase: (List<DoodleStroke>) -> Unit,
     onUndoStroke: () -> Unit,
     onClearStrokes: () -> Unit,
     onFinishEditing: () -> Unit,
     modifier: Modifier = Modifier,
-    previewBoundsInOverlay: Rect? = null
+    previewBoundsInOverlay: Rect? = null,
+    canUndo: Boolean = strokes.isNotEmpty(),
+    showDrawHint: Boolean = true,
+    onDrawHintSeen: () -> Unit = {}
 ) {
     BackHandler { onFinishEditing() }
 
@@ -113,13 +119,28 @@ fun DoodleEditorOverlay(
     var selectedBrushSize by remember(elementId) { mutableStateOf(DoodleBrushSize.M) }
     val activePoints = remember(elementId) { mutableStateListOf<DoodlePoint>() }
     var padSizePx by remember { mutableIntStateOf(0) }
+    var isEraserSelected by remember(elementId) { mutableStateOf(false) }
+    var erasedStrokes by remember(elementId) { mutableStateOf<List<DoodleStroke>?>(null) }
+    var eraserPosition by remember(elementId) { mutableStateOf<DoodlePoint?>(null) }
+    val eraserRadius = selectedBrushSize.widthFraction.coerceAtLeast(MIN_ERASER_RADIUS)
 
     val latestPadSizePx by rememberUpdatedState(padSizePx)
     val latestBrushColorHex by rememberUpdatedState(brushColorHex)
     val latestBrushSize by rememberUpdatedState(selectedBrushSize)
     val latestOnAddStroke by rememberUpdatedState(onAddStroke)
+    val latestOnErase by rememberUpdatedState(onErase)
+    val latestOnDrawHintSeen by rememberUpdatedState(onDrawHintSeen)
+    val latestStrokes by rememberUpdatedState(strokes)
+    val latestIsEraserSelected by rememberUpdatedState(isEraserSelected)
+    val latestEraserRadius by rememberUpdatedState(eraserRadius)
 
     val hasStrokes = strokes.isNotEmpty()
+
+    LaunchedEffect(strokes) {
+        erasedStrokes = null
+        if (strokes.isEmpty()) isEraserSelected = false
+    }
+
     val padCornerRadius = 16.dp
     val padShape = RoundedCornerShape(padCornerRadius)
     val canvasBounds = previewBoundsInOverlay?.takeIf { it.width > 0f && it.height > 0f }
@@ -173,8 +194,39 @@ fun DoodleEditorOverlay(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
+                        latestOnDrawHintSeen()
                         val side = latestPadSizePx.toFloat()
                         if (side <= 0f) return@awaitEachGesture
+
+                        if (latestIsEraserSelected) {
+                            val before = erasedStrokes ?: latestStrokes
+                            val radius = latestEraserRadius
+                            var remaining = before
+                            var last = DoodlePoint(down.position.x / side, down.position.y / side)
+                            remaining = DoodleEraser.erase(remaining, last, last, radius)
+                            eraserPosition = last
+                            erasedStrokes = remaining
+
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                change.consume()
+                                if (!change.pressed) break
+                                val next = DoodlePoint(change.position.x / side, change.position.y / side)
+                                remaining = DoodleEraser.erase(remaining, last, next, radius)
+                                last = next
+                                eraserPosition = next
+                                erasedStrokes = remaining
+                            }
+
+                            eraserPosition = null
+                            if (remaining === before) {
+                                erasedStrokes = null
+                            } else {
+                                latestOnErase(remaining)
+                            }
+                            return@awaitEachGesture
+                        }
 
                         activePoints.clear()
                         activePoints.add(
@@ -213,11 +265,17 @@ fun DoodleEditorOverlay(
                 },
             contentAlignment = Alignment.Center
         ) {
-            if (!hasStrokes && activePoints.isEmpty()) {
+            if (showDrawHint && !hasStrokes && activePoints.isEmpty()) {
                 DrawHereHint(color = DoodleColorUtils.parseColor(defaultBrushHex, Color.Black))
             }
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawDoodleStrokes(strokes)
+                drawDoodleStrokes(erasedStrokes ?: strokes)
+                eraserPosition?.let { position ->
+                    val side = size.minDimension
+                    val center = Offset(position.x * side, position.y * side)
+                    drawCircle(Color.White.copy(alpha = 0.6f), eraserRadius * side, center)
+                    drawCircle(Color.Black, eraserRadius * side, center, style = Stroke(2.dp.toPx()))
+                }
                 if (activePoints.isNotEmpty()) {
                     drawDoodleStrokes(
                         listOf(
@@ -244,7 +302,7 @@ fun DoodleEditorOverlay(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(
                     onClick = onUndoStroke,
-                    enabled = hasStrokes,
+                    enabled = canUndo,
                     colors = IconButtonDefaults.iconButtonColors(
                         contentColor = peach,
                         disabledContentColor = peach.copy(alpha = 0.35f)
@@ -266,6 +324,23 @@ fun DoodleEditorOverlay(
                     Icon(
                         imageVector = Icons.Default.DeleteSweep,
                         contentDescription = "Clear"
+                    )
+                }
+                IconToggleButton(
+                    checked = isEraserSelected,
+                    onCheckedChange = { isEraserSelected = it },
+                    enabled = hasStrokes,
+                    colors = IconButtonDefaults.iconToggleButtonColors(
+                        contentColor = peach,
+                        disabledContentColor = peach.copy(alpha = 0.35f),
+                        checkedContainerColor = peach,
+                        checkedContentColor = Color.Black
+                    )
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.erasericon),
+                        contentDescription = "Eraser",
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }
@@ -306,7 +381,10 @@ fun DoodleEditorOverlay(
         ) {
             TextColorRow(
                 selectedColorHex = brushColorHex,
-                onColorSelected = { brushColorHex = it }
+                onColorSelected = {
+                    brushColorHex = it
+                    isEraserSelected = false
+                }
             )
             DoodleBrushSizeRow(
                 selectedSize = selectedBrushSize,
@@ -320,19 +398,17 @@ fun DoodleEditorOverlay(
 @Composable
 private fun DrawHereHint(color: Color) {
     val penPainter = painterResource(R.drawable.edittext)
-    val transition = rememberInfiniteTransition(label = "drawHint")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            keyframes {
-                durationMillis = 2800
-                0f at 0 using FastOutSlowInEasing
-                1f at 1900
-            }
-        ),
-        label = "drawHintProgress"
-    )
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = 1900,
+                delayMillis = 400,
+                easing = FastOutSlowInEasing
+            )
+        )
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -347,7 +423,7 @@ private fun DrawHereHint(color: Color) {
                 }
             }
             val measure = PathMeasure().apply { setPath(squiggle, forceClosed = false) }
-            val drawnLength = measure.length * progress
+            val drawnLength = measure.length * progress.value
             val drawn = Path()
             measure.getSegment(0f, drawnLength, drawn)
             drawPath(
@@ -372,6 +448,7 @@ private fun DrawHereHint(color: Color) {
     }
 }
 
+private const val MIN_ERASER_RADIUS = 0.02f
 private const val SQUIGGLE_STEPS = 90
 
 private const val PEN_TIP_X = 0.22f
@@ -424,6 +501,7 @@ fun DoodleEditorOverlayPreview() {
             strokes = emptyList(),
             backgroundColorHex = "#F2E199",
             onAddStroke = {},
+            onErase = {},
             onUndoStroke = {},
             onClearStrokes = {},
             onFinishEditing = {}

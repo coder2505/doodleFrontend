@@ -99,9 +99,9 @@ class UpdateTextViewModel @Inject constructor(
         _editorState.update { EditorStateReducer.addTextElement(it, xNorm, yNorm) }
     }
 
-    fun addDoodleElement(xNorm: Float = 0.5f, yNorm: Float = 0.5f) {
+    fun openDoodle(xNorm: Float = 0.5f, yNorm: Float = 0.5f) {
         hasLocalEdits = true
-        _editorState.update { EditorStateReducer.addDoodleElement(it, xNorm, yNorm) }
+        _editorState.update { EditorStateReducer.openDoodle(it, xNorm, yNorm) }
     }
 
     fun startEditingDoodle(id: String) {
@@ -111,6 +111,11 @@ class UpdateTextViewModel @Inject constructor(
     fun addDoodleStroke(stroke: DoodleStroke) {
         hasLocalEdits = true
         _editorState.update { EditorStateReducer.addDoodleStroke(it, stroke) }
+    }
+
+    fun replaceDoodleStrokes(strokes: List<DoodleStroke>) {
+        hasLocalEdits = true
+        _editorState.update { EditorStateReducer.replaceDoodleStrokes(it, strokes) }
     }
 
     fun undoDoodleStroke() {
