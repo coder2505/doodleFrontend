@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -129,6 +130,14 @@ fun UpdateTextEditorContent(
         canvas.translate(-rootTopLeft.x, -rootTopLeft.y)
     }
 
+    var hasAutoOpenedDoodle by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!hasAutoOpenedDoodle) {
+            hasAutoOpenedDoodle = true
+            actions.onAddDoodleAt(0.5f, 0.5f)
+        }
+    }
+
     LaunchedEffect(editingDoodleElement?.id) {
         if (editingDoodleElement != null && scrollState.value != 0) {
             scrollState.animateScrollTo(0)
@@ -184,7 +193,10 @@ fun UpdateTextEditorContent(
                     Spacer(modifier = Modifier.height(12.dp))
                     UpdateTextSegmentedButton(
                         selectedTab = selectedTab,
-                        onTabSelected = { selectedTab = it }
+                        onTabSelected = { tab ->
+                            selectedTab = tab
+                            if (tab == UpdateTextTab.DOODLE) actions.onAddDoodleAt(0.5f, 0.5f)
+                        }
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     UpdateTextOptionsCard(

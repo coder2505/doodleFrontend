@@ -1,6 +1,11 @@
 package com.example.doodlefrontend.views.updatetext
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,19 +48,34 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.doodlefrontend.R
 import com.example.doodlefrontend.model.DoodleBrushSize
 import com.example.doodlefrontend.model.DoodlePoint
 import com.example.doodlefrontend.model.DoodleStroke
@@ -64,8 +84,11 @@ import com.example.doodlefrontend.ui.theme.notcursiveFont
 import com.example.doodlefrontend.ui.theme.peach
 import com.example.doodlefrontend.utils.DoodleColorUtils
 import com.example.doodlefrontend.utils.HapticUtils
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @Composable
 fun DoodleEditorOverlay(
@@ -97,32 +120,37 @@ fun DoodleEditorOverlay(
     val latestOnAddStroke by rememberUpdatedState(onAddStroke)
 
     val hasStrokes = strokes.isNotEmpty()
-    val padShape = RoundedCornerShape(16.dp)
+    val padCornerRadius = 16.dp
+    val padShape = RoundedCornerShape(padCornerRadius)
+    val canvasBounds = previewBoundsInOverlay?.takeIf { it.width > 0f && it.height > 0f }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
+            .drawBehind {
+                val canvasCutout = Path().apply {
+                    canvasBounds?.let { addRoundRect(RoundRect(it, CornerRadius(padCornerRadius.toPx()))) }
+                }
+                clipPath(canvasCutout, clipOp = ClipOp.Difference) {
+                    drawRect(Color.Black.copy(alpha = 0.6f))
+                }
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) { onFinishEditing() }
     ) {
-        val padPlacementModifier = if (
-            previewBoundsInOverlay != null &&
-            previewBoundsInOverlay.width > 0f &&
-            previewBoundsInOverlay.height > 0f
-        ) {
+        val padPlacementModifier = if (canvasBounds != null) {
             Modifier
                 .offset {
                     IntOffset(
-                        previewBoundsInOverlay.left.roundToInt(),
-                        previewBoundsInOverlay.top.roundToInt()
+                        canvasBounds.left.roundToInt(),
+                        canvasBounds.top.roundToInt()
                     )
                 }
                 .size(
-                    width = with(density) { previewBoundsInOverlay.width.toDp() },
-                    height = with(density) { previewBoundsInOverlay.height.toDp() }
+                    width = with(density) { canvasBounds.width.toDp() },
+                    height = with(density) { canvasBounds.height.toDp() }
                 )
         } else {
             Modifier
@@ -135,7 +163,10 @@ fun DoodleEditorOverlay(
         Box(
             modifier = padPlacementModifier
                 .clip(padShape)
-                .background(Color.Transparent, padShape)
+                .background(
+                    if (canvasBounds != null) Color.Transparent else previewBackgroundColor,
+                    padShape
+                )
                 .border(2.dp, padBorderColor, padShape)
                 .onSizeChanged { padSizePx = it.width }
                 .pointerInput(elementId) {
@@ -182,6 +213,9 @@ fun DoodleEditorOverlay(
                 },
             contentAlignment = Alignment.Center
         ) {
+            if (!hasStrokes && activePoints.isEmpty()) {
+                DrawHereHint(color = DoodleColorUtils.parseColor(defaultBrushHex, Color.Black))
+            }
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawDoodleStrokes(strokes)
                 if (activePoints.isNotEmpty()) {
@@ -282,6 +316,66 @@ fun DoodleEditorOverlay(
         }
     }
 }
+
+@Composable
+private fun DrawHereHint(color: Color) {
+    val penPainter = painterResource(R.drawable.edittext)
+    val transition = rememberInfiniteTransition(label = "drawHint")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            keyframes {
+                durationMillis = 2800
+                0f at 0 using FastOutSlowInEasing
+                1f at 1900
+            }
+        ),
+        label = "drawHintProgress"
+    )
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val side = size.minDimension
+            val squiggle = Path().apply {
+                for (i in 0..SQUIGGLE_STEPS) {
+                    val t = i / SQUIGGLE_STEPS.toFloat()
+                    val angle = t * 3f * 2f * PI.toFloat()
+                    val x = side * (0.28f + 0.42f * t - 0.05f * sin(angle))
+                    val y = side * (0.46f - 0.07f * (1f - cos(angle)))
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+            }
+            val measure = PathMeasure().apply { setPath(squiggle, forceClosed = false) }
+            val drawnLength = measure.length * progress
+            val drawn = Path()
+            measure.getSegment(0f, drawnLength, drawn)
+            drawPath(
+                path = drawn,
+                color = color.copy(alpha = 0.45f),
+                style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+
+            val tip = measure.getPosition(drawnLength)
+            val penSize = 44.dp.toPx()
+            translate(left = tip.x - penSize * PEN_TIP_X, top = tip.y - penSize * PEN_TIP_Y) {
+                with(penPainter) { draw(Size(penSize, penSize)) }
+            }
+        }
+        Text(
+            text = "draw here",
+            modifier = Modifier.align(BiasAlignment(0f, 0.2f)),
+            fontFamily = notcursiveFont,
+            fontSize = 24.sp,
+            color = color.copy(alpha = 0.6f)
+        )
+    }
+}
+
+private const val SQUIGGLE_STEPS = 90
+
+private const val PEN_TIP_X = 0.22f
+private const val PEN_TIP_Y = 0.84f
 
 @Composable
 private fun DoodleBrushSizeRow(

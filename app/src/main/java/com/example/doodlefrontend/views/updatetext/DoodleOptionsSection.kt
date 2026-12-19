@@ -53,7 +53,7 @@ fun DoodleOptionsSection(
             )
         )
         Text(
-            text = "click anywhere on the canvas to start doodling",
+            text = "tap the pen or the canvas to start doodling",
             style = TextStyle(
                 fontFamily = notcursiveFont,
                 fontSize = 14.sp,
