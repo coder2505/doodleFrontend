@@ -87,6 +87,8 @@ class MainActivity : ComponentActivity() {
 
                     composable(Routes.HomeScreen) {
 
+                        hiltViewModel<GetRoomMembers>()
+
                         HomeScreen(roomId = room_id,navController = navController)
 
                     }

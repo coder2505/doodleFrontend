@@ -1,6 +1,7 @@
 package com.example.doodlefrontend.views.HomeScreen
 
 import android.util.Log
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,17 +16,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,11 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -53,11 +53,13 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
+import com.example.doodlefrontend.R
 import com.example.doodlefrontend.Routes
 import com.example.doodlefrontend.repository.DAO_Room
 import com.example.doodlefrontend.repository.RoomRepository
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.cursiveFont
+import com.example.doodlefrontend.ui.theme.sand
 import com.example.doodlefrontend.ui.theme.notcursiveFont
 import com.example.doodlefrontend.ui.theme.peach
 import com.example.doodlefrontend.utils.DoodleColorUtils
@@ -246,14 +248,14 @@ fun BottomNavBar(navController: NavController, currentRoute: String) {
             .height(48.dp)
     ) {
         BottomNavButton(
-            icon = if (onHome) Icons.Filled.Home else Icons.Outlined.Home,
+            icon = R.drawable.homedoodle,
             description = "Home",
             selected = onHome,
             onClick = { navController.popBackStack(Routes.HomeScreen, inclusive = false) },
             modifier = Modifier.weight(1f)
         )
         BottomNavButton(
-            icon = if (onHome) Icons.Outlined.Person else Icons.Filled.Person,
+            icon = R.drawable.profiledoodle,
             description = "Profile",
             selected = !onHome,
             onClick = {
@@ -266,7 +268,7 @@ fun BottomNavBar(navController: NavController, currentRoute: String) {
 
 @Composable
 private fun BottomNavButton(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     description: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -285,10 +287,18 @@ private fun BottomNavButton(
             },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
+        Image(
+            painter = painterResource(icon),
             contentDescription = description,
-            tint = Color.Black.copy(alpha = if (selected) 1f else 0.5f)
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape),
+            // Multiply colours the JPG's light grey background: a sand circle
+            // when selected, otherwise peach so it blends into the bar.
+            colorFilter = ColorFilter.tint(
+                if (selected) sand else peach,
+                BlendMode.Multiply
+            )
         )
     }
 }
