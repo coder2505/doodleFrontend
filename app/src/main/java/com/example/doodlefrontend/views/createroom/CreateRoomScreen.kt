@@ -54,7 +54,7 @@ fun CreateRoom(
     createRoomViewModel: CreateRoomViewModel = hiltViewModel()
 ) {
 
-    var roomNameState = rememberTextFieldState("your room name ")
+    var roomNameState = rememberTextFieldState()
     var snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val isLoading by createRoomViewModel.isLoading.collectAsStateWithLifecycle()
@@ -97,7 +97,7 @@ fun CreateRoom(
             ) {
 
                 Spacer(modifier = Modifier.weight(1f))
-                DoodleTextfield(roomNameState)
+                DoodleTextfield(roomNameState, hint = "your room name")
 
                 Spacer(modifier = Modifier.weight(1f))
                 Box {

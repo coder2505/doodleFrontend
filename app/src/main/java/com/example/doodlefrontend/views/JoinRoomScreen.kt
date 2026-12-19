@@ -16,6 +16,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -134,7 +136,7 @@ fun JoinRoom(
 
 
 @Composable
-fun DoodleTextfield(textFieldState: TextFieldState) {
+fun DoodleTextfield(textFieldState: TextFieldState, hint: String = "") {
 
     BasicTextField(
         state = textFieldState,
@@ -149,7 +151,20 @@ fun DoodleTextfield(textFieldState: TextFieldState) {
                 contentScale = ContentScale.FillBounds
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        textStyle = TextStyle(fontFamily = notcursiveFont, fontSize = 24.sp)
+        textStyle = TextStyle(fontFamily = notcursiveFont, fontSize = 24.sp),
+        decorator = { innerTextField ->
+            Box {
+                if (textFieldState.text.isEmpty()) {
+                    Text(
+                        text = hint,
+                        fontFamily = notcursiveFont,
+                        fontSize = 24.sp,
+                        color = Color.Gray
+                    )
+                }
+                innerTextField()
+            }
+        }
     )
 
 }
