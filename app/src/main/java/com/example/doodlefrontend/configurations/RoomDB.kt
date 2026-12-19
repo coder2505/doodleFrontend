@@ -6,14 +6,17 @@ import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import com.example.doodlefrontend.model.CanvasElement
 import com.example.doodlefrontend.model.ElementType
+import com.example.doodlefrontend.model.PastDoodleEntity
 import com.example.doodlefrontend.model.UserRoomEntity
 import com.example.doodlefrontend.repository.DAO_Room
+import com.example.doodlefrontend.repository.PastDoodleDao
 import com.google.gson.Gson
 
-@Database(entities = [UserRoomEntity::class], version = 5, exportSchema = false)
+@Database(entities = [UserRoomEntity::class, PastDoodleEntity::class], version = 6, exportSchema = false)
 @ColumnTypeConverters(RoomConverters::class)
 abstract class RoomDB : RoomDatabase() {
     abstract fun daoRoom(): DAO_Room
+    abstract fun pastDoodleDao(): PastDoodleDao
 }
 
 object RoomConverters {

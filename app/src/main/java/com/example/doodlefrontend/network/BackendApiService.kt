@@ -5,6 +5,7 @@ import com.example.doodlefrontend.model.RequestBodies.UpdateText
 import com.example.doodlefrontend.model.backendResponse.CreateRoomResponse
 import com.example.doodlefrontend.model.backendResponse.CreateUserResponse
 import com.example.doodlefrontend.model.backendResponse.JoinRoomResponse
+import com.example.doodlefrontend.model.backendResponse.PastDoodleResponse
 import com.example.doodlefrontend.model.backendResponse.RefreshTokenResponse
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -68,6 +69,11 @@ interface BackendApiService {
     suspend fun getRoomMembers(
         @Query("roomCode") roomCode: Long? = null
     ) : Response<List<String>>
+
+    @GET("/get/pastDoodles")
+    suspend fun getPastDoodles(
+        @Query("roomCode") roomCode: Long
+    ): Response<List<PastDoodleResponse>>
 
     @PUT("/user/fcm-token")
     suspend fun updateFcmToken(

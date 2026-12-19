@@ -36,7 +36,7 @@ class DoodleImageCache @Inject constructor(
         .diskCache {
             DiskCache.Builder()
                 .directory(context.cacheDir.resolve("doodle_coil_cache"))
-                .maxSizeBytes(25L * 1024L * 1024L)
+                .maxSizeBytes(100L * 1024L * 1024L)
                 .build()
         }
         .memoryCache {

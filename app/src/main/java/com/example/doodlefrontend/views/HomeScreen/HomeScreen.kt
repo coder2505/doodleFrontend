@@ -238,7 +238,10 @@ fun HomeScreen(
 
 @Composable
 fun BottomNavBar(navController: NavController, currentRoute: String) {
-    val onHome = currentRoute == Routes.HomeScreen
+    fun openTab(route: String) = navController.navigate(route) {
+        popUpTo(Routes.HomeScreen)
+        launchSingleTop = true
+    }
 
     Row(
         modifier = Modifier
@@ -250,17 +253,22 @@ fun BottomNavBar(navController: NavController, currentRoute: String) {
         BottomNavButton(
             icon = R.drawable.homedoodle,
             description = "Home",
-            selected = onHome,
+            selected = currentRoute == Routes.HomeScreen,
             onClick = { navController.popBackStack(Routes.HomeScreen, inclusive = false) },
+            modifier = Modifier.weight(1f)
+        )
+        BottomNavButton(
+            icon = R.drawable.historydoodle,
+            description = "Past doodles",
+            selected = currentRoute == Routes.PastDoodlesScreen,
+            onClick = { openTab(Routes.PastDoodlesScreen) },
             modifier = Modifier.weight(1f)
         )
         BottomNavButton(
             icon = R.drawable.profiledoodle,
             description = "Profile",
-            selected = !onHome,
-            onClick = {
-                navController.navigate(Routes.RoomMembersScreen) { launchSingleTop = true }
-            },
+            selected = currentRoute == Routes.RoomMembersScreen,
+            onClick = { openTab(Routes.RoomMembersScreen) },
             modifier = Modifier.weight(1f)
         )
     }

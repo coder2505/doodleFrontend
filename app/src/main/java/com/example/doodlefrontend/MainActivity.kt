@@ -17,10 +17,12 @@ import com.example.doodlefrontend.repository.GetRoomDetails
 import com.example.doodlefrontend.security.TokenManager
 import com.example.doodlefrontend.viewmodels.GetRoomDetailsViewModel
 import com.example.doodlefrontend.viewmodels.GetRoomMembers
+import com.example.doodlefrontend.viewmodels.PastDoodlesViewModel
 import com.example.doodlefrontend.views.HomeScreen.HomeScreen
 import com.example.doodlefrontend.views.JoinCreateRoom
 import com.example.doodlefrontend.views.JoinRoom
 import com.example.doodlefrontend.views.NameScreen
+import com.example.doodlefrontend.views.PastDoodlesScreen
 import com.example.doodlefrontend.views.RoomMembersScreen
 import com.example.doodlefrontend.views.UpdateScreenTextScreen
 import com.example.doodlefrontend.views.WelcomeScreen
@@ -88,6 +90,7 @@ class MainActivity : ComponentActivity() {
                     composable(Routes.HomeScreen) {
 
                         hiltViewModel<GetRoomMembers>()
+                        hiltViewModel<PastDoodlesViewModel>()
 
                         HomeScreen(roomId = room_id,navController = navController)
 
@@ -109,6 +112,18 @@ class MainActivity : ComponentActivity() {
                             listMembers = membersList,
                             roomNumber = roomCode,
                             navController = navController
+                        )
+                    }
+
+                    composable(Routes.PastDoodlesScreen) { backStackEntry ->
+
+                        val parentEntry = remember(backStackEntry) {
+                            navController.getBackStackEntry(HomeScreen)
+                        }
+
+                        PastDoodlesScreen(
+                            navController = navController,
+                            viewModel = hiltViewModel(parentEntry)
                         )
                     }
 
