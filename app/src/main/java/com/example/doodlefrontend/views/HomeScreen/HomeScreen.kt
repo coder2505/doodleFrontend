@@ -7,21 +7,25 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,12 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -49,13 +53,13 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
-import com.example.doodlefrontend.R
 import com.example.doodlefrontend.Routes
 import com.example.doodlefrontend.repository.DAO_Room
 import com.example.doodlefrontend.repository.RoomRepository
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.cursiveFont
 import com.example.doodlefrontend.ui.theme.notcursiveFont
+import com.example.doodlefrontend.ui.theme.peach
 import com.example.doodlefrontend.utils.DoodleColorUtils
 import com.example.doodlefrontend.utils.HapticUtils
 import com.example.doodlefrontend.viewmodels.GetRoomDetailsViewModel
@@ -102,7 +106,10 @@ fun HomeScreen(
 
     DoodleFrontendTheme {
 
-        Scaffold(Modifier.fillMaxSize()) { padding ->
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            bottomBar = { BottomNavBar(navController, Routes.HomeScreen) }
+        ) { padding ->
 
 
             Column(
@@ -123,7 +130,7 @@ fun HomeScreen(
                                 }
                             )
                             .padding(horizontal = 4.dp)
-                            .fillMaxWidth(0.85f),
+                            .fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
 
@@ -149,7 +156,6 @@ fun HomeScreen(
 
 
                     }
-                    ProfileButton(navController)
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
@@ -229,31 +235,61 @@ fun HomeScreen(
 }
 
 @Composable
-fun ProfileButton(navController: NavController) {
+fun BottomNavBar(navController: NavController, currentRoute: String) {
+    val onHome = currentRoute == Routes.HomeScreen
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(peach)
+            .navigationBarsPadding()
+            .height(48.dp)
+    ) {
+        BottomNavButton(
+            icon = if (onHome) Icons.Filled.Home else Icons.Outlined.Home,
+            description = "Home",
+            selected = onHome,
+            onClick = { navController.popBackStack(Routes.HomeScreen, inclusive = false) },
+            modifier = Modifier.weight(1f)
+        )
+        BottomNavButton(
+            icon = if (onHome) Icons.Outlined.Person else Icons.Filled.Person,
+            description = "Profile",
+            selected = !onHome,
+            onClick = {
+                navController.navigate(Routes.RoomMembersScreen) { launchSingleTop = true }
+            },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun BottomNavButton(
+    icon: ImageVector,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val currentView = LocalView.current
 
-    Button(
-        onClick = {
-            HapticUtils.performButtonHaptic(currentView)
-            navController.navigate(Routes.RoomMembersScreen)
-        },
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent
-        ),
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier
-            .height(60.dp)
-            .paint(
-                painter = painterResource(R.drawable.iconbutton),
-            ),
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .selectable(selected = selected, role = Role.Tab) {
+                if (!selected) {
+                    HapticUtils.performButtonHaptic(currentView)
+                    onClick()
+                }
+            },
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            "m",
-            color = Color.Black,
-            fontFamily = cursiveFont,
-            fontSize = 24.sp
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = Color.Black.copy(alpha = if (selected) 1f else 0.5f)
         )
-
     }
 }
 

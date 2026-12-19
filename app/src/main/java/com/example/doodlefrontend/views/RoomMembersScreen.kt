@@ -27,21 +27,29 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavController
+import androidx.navigation.compose.rememberNavController
+import com.example.doodlefrontend.Routes
 import com.example.doodlefrontend.ui.theme.DoodleFrontendTheme
 import com.example.doodlefrontend.ui.theme.notcursiveFont
 import com.example.doodlefrontend.viewmodels.GetRoomDetailsViewModel
+import com.example.doodlefrontend.views.HomeScreen.BottomNavBar
 import dagger.hilt.android.lifecycle.HiltViewModel
 
 @Preview
 @Composable
 fun RoomMembersScreen(
     listMembers : List<String> = listOf("manish", "anushka", "jagan", "yukta"),
-    roomNumber: Long = 502L
+    roomNumber: Long = 502L,
+    navController: NavController = rememberNavController()
 ) {
 
     DoodleFrontendTheme() {
 
-        Scaffold(modifier = Modifier.fillMaxSize(), topBar = {}) { contentPadding ->
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            bottomBar = { BottomNavBar(navController, Routes.RoomMembersScreen) }
+        ) { contentPadding ->
 
             Column(
                 modifier = Modifier

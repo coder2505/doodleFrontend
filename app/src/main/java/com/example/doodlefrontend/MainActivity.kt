@@ -103,7 +103,11 @@ class MainActivity : ComponentActivity() {
                         val membersList by getRoomMembersViewModel.listMembers.collectAsState()
                         val roomCode by getRoomDetailsViewModel.roomCode.collectAsState()
 
-                        RoomMembersScreen(listMembers = membersList, roomCode)
+                        RoomMembersScreen(
+                            listMembers = membersList,
+                            roomNumber = roomCode,
+                            navController = navController
+                        )
                     }
 
                     composable(Routes.UpdateTextScreen) { backStackEntry ->
